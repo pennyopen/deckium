@@ -1,0 +1,12 @@
+[package]
+name = "deck-controller"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ab_glyph = "0.2.33"
+anyhow = "1.0.105"
+chrono = "0.4.46"
+elgato-streamdeck = "0.14.0"
+image = "0.25"
+imageproc = "0.25"
