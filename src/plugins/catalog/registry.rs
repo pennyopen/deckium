@@ -87,8 +87,8 @@ pub(super) struct Release {
 
 impl Release {
     fn directory(&self) -> String {
-        if self.manifest.api == 2 {
-            format!("v2/{}", self.manifest.id)
+        if self.manifest.api > 1 {
+            format!("v{}/{}", self.manifest.api, self.manifest.id)
         } else {
             self.manifest.id.clone()
         }
@@ -161,8 +161,10 @@ fn verify(bytes: &[u8]) -> Result<Vec<Release>> {
 
 pub(super) fn sync(root: &Path, registry: &Registry) -> Result<Vec<Release>> {
     let prefix = match registry {
-        Registry::Local(path) if !path.join("v2").exists() => "",
-        _ => "v2/",
+        Registry::Local(path) if path.join("v3").is_dir() => "v3/",
+        Registry::Local(path) if path.join("v2").is_dir() => "v2/",
+        Registry::Local(_) => "",
+        Registry::GitHub => "v3/",
     };
     let mut bytes = registry.fetch(&format!("{prefix}registry.sig"), SIGNATURE as u64)?;
     ensure!(
@@ -172,25 +174,24 @@ pub(super) fn sync(root: &Path, registry: &Registry) -> Result<Vec<Release>> {
     bytes.extend(registry.fetch(&format!("{prefix}registry.json"), MAX_INDEX)?);
     let releases = verify(&bytes)?;
     // Store both halves together so an interrupted refresh cannot mix versions.
-    let cache = root.join("registry/index-v2");
+    let cache = root.join("registry/index-v3");
     save(&cache, &bytes)?;
     Ok(releases)
 }
 
 fn cached(root: &Path) -> Result<Vec<Release>> {
-    let file = root.join("registry/index-v2");
-    let path = if file.exists() {
-        file
-    } else {
-        root.join("registry/index")
-    };
+    let path = ["index-v3", "index-v2", "index"]
+        .map(|name| root.join("registry").join(name))
+        .into_iter()
+        .find(|path| path.exists())
+        .context("No cached registry")?;
     verify(&read(&path, MAX_INDEX + SIGNATURE as u64)?)
 }
 
 pub(super) fn discover(root: &Path, registry: &Registry) -> Vec<Release> {
     if matches!(registry, Registry::GitHub)
         && let Ok(modified) = root
-            .join("registry/index-v2")
+            .join("registry/index-v3")
             .metadata()
             .and_then(|m| m.modified())
         && modified.elapsed().is_ok_and(|age| age < REFRESH)
@@ -239,7 +240,7 @@ mod tests {
         );
         fs::remove_file(index)?;
         assert_eq!(discover(root.path(), &local).len(), releases.len());
-        fs::write(root.path().join("registry/index-v2"), [0; 100])?;
+        fs::write(root.path().join("registry/index-v3"), [0; 100])?;
         assert!(discover(root.path(), &local).is_empty());
         Ok(())
     }
@@ -264,7 +265,7 @@ mod tests {
     fn live_github_registry() -> Result<()> {
         let root = tempfile::tempdir()?;
         let releases = sync(root.path(), &Registry::GitHub)?;
-        for id in ["cities", "dolphin", "konsole"] {
+        for id in ["cities", "dolphin", "konsole", "t3code"] {
             let release = releases
                 .iter()
                 .find(|r| r.manifest.id == id)
@@ -276,7 +277,7 @@ mod tests {
                 &serde_json::to_vec(&package)?,
             )?;
         }
-        assert_eq!(entries(root.path(), &[]).len(), 3);
+        assert_eq!(entries(root.path(), &[]).len(), 4);
         Ok(())
     }
 

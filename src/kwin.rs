@@ -83,7 +83,7 @@ impl Drop for Script {
 }
 
 pub fn watch_focus(
-    tx: std::sync::mpsc::Sender<[String; 3]>,
+    mut report: impl FnMut([String; 3]) + Send + 'static,
     stop: std::sync::mpsc::Receiver<()>,
 ) -> Result<()> {
     use dbus::{
@@ -108,7 +108,7 @@ pub fn watch_focus(
         rule,
         Box::new(move |message, c| {
             if let Ok((class, instance, desktop)) = message.read3::<String, String, String>() {
-                let _ = tx.send([class, instance, desktop]);
+                report([class, instance, desktop]);
             }
             let _ = c.send(message.method_return());
             true
@@ -128,7 +128,14 @@ mod tests {
     fn live_focus() {
         let (tx, rx) = std::sync::mpsc::channel();
         let (stop, done) = std::sync::mpsc::channel();
-        let worker = std::thread::spawn(move || super::watch_focus(tx, done));
+        let worker = std::thread::spawn(move || {
+            super::watch_focus(
+                move |ids| {
+                    let _ = tx.send(ids);
+                },
+                done,
+            )
+        });
         let result = rx.recv_timeout(std::time::Duration::from_secs(4));
         drop(stop);
         worker.join().unwrap().unwrap();

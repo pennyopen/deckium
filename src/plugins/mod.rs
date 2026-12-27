@@ -3,6 +3,7 @@ pub(crate) mod catalog;
 mod companion;
 mod konsole;
 mod runtime;
+mod t3code;
 
 use crate::config::KEYS;
 use ab_glyph::FontRef;
@@ -16,7 +17,10 @@ use imageproc::{
     drawing::{draw_filled_rect_mut, draw_text_mut, text_size},
     rect::Rect,
 };
-use std::{sync::mpsc, thread};
+use std::{
+    sync::{Weak, mpsc},
+    thread,
+};
 
 trait Plugin {
     fn dashboard(&mut self) -> Dashboard;
@@ -25,7 +29,7 @@ trait Plugin {
 
 struct Registration {
     ids: Vec<String>,
-    start: Box<dyn Fn() -> Box<dyn Plugin> + Send>,
+    start: Box<dyn Fn(Weak<()>) -> Box<dyn Plugin> + Send>,
 }
 
 fn identify(plugins: &[Registration], ids: &[String; 3]) -> Option<usize> {
@@ -44,10 +48,50 @@ struct Tile {
     #[serde(default)]
     selected: bool,
     gauge: Option<u8>,
+    // Host-only text below the value, inside the progress bar if present.
+    #[serde(skip)]
+    caption: Option<String>,
+    #[serde(skip)]
+    provider: Option<Provider>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Provider {
+    Codex,
+    Claude,
+    Antigravity,
+    Copilot,
+}
+
+impl Provider {
+    fn icon(self) -> &'static image::RgbaImage {
+        macro_rules! icon {
+            ($name:literal) => {{
+                static IMAGE: std::sync::LazyLock<image::RgbaImage> =
+                    std::sync::LazyLock::new(|| {
+                        image::load_from_memory(include_bytes!(concat!(
+                            "../../assets/icons/",
+                            $name,
+                            ".png"
+                        )))
+                        .expect("embedded provider icon")
+                        .into_rgba8()
+                    });
+                &IMAGE
+            }};
+        }
+        match self {
+            Self::Codex => icon!("codex"),
+            Self::Claude => icon!("claude"),
+            Self::Copilot => icon!("copilot"),
+            Self::Antigravity => icon!("antigravity"),
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Default)]
 struct Dashboard {
+    icon: Option<Provider>,
     keys: [Option<Tile>; KEYS],
     heading: String,
     detail: String,
@@ -63,10 +107,12 @@ impl Dashboard {
     }
 }
 
+type FocusEvent = ([String; 3], Weak<()>);
+
 pub struct Host {
     plugins: Vec<Registration>,
     catalog: Option<mpsc::Receiver<Vec<Registration>>>,
-    focus: Option<mpsc::Receiver<[String; 3]>>,
+    focus: Option<mpsc::Receiver<FocusEvent>>,
     _stop: Option<mpsc::Sender<()>>,
     active: Option<(usize, Box<dyn Plugin>)>,
     fallback: String,
@@ -87,7 +133,14 @@ impl Host {
             if ready.send(plugins).is_err() {
                 return;
             }
-            if let Err(e) = crate::kwin::watch_focus(tx, done) {
+            let mut t3 = t3code::Focus::default();
+            if let Err(e) = crate::kwin::watch_focus(
+                move |ids| {
+                    let guard = t3.update(&ids);
+                    let _ = tx.send((ids, guard));
+                },
+                done,
+            ) {
                 eprintln!("Apps focus tracking: {e:#}");
             }
         });
@@ -128,7 +181,7 @@ impl Host {
         }
         let mut changed = false;
         loop {
-            let ids = match focus.try_recv() {
+            let (ids, guard) = match focus.try_recv() {
                 Ok(ids) => ids,
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
@@ -138,7 +191,7 @@ impl Host {
             };
             let index = identify(&self.plugins, &ids);
             if index != self.active.as_ref().map(|(i, _)| *i) {
-                self.active = index.map(|i| (i, (self.plugins[i].start)()));
+                self.active = index.map(|i| (i, (self.plugins[i].start)(guard)));
                 changed = true;
             }
             self.fallback = ids
@@ -179,11 +232,11 @@ impl Host {
                 changed = true;
             }
         }
-        if self
-            .last
-            .as_ref()
-            .is_none_or(|old| old.heading != dashboard.heading || old.detail != dashboard.detail)
-        {
+        if self.last.as_ref().is_none_or(|old| {
+            old.heading != dashboard.heading
+                || old.detail != dashboard.detail
+                || old.icon != dashboard.icon
+        }) {
             write(None, &bar(font, &dashboard)?)?;
             changed = true;
         }
@@ -207,28 +260,88 @@ fn tile(font: &FontRef, key: Option<&Tile>) -> Result<Vec<u8>> {
         if key.selected {
             draw_filled_rect_mut(&mut image, Rect::at(0, 0).of_size(w, 4), accent);
         }
-        for (text, y, size, color) in [
-            (key.label.as_str(), 13, 18., accent),
-            (key.value.as_str(), 38, 31., Rgb([250; 3])),
-        ] {
+        let lines = if let Some(provider) = key.provider {
+            let icon = provider.icon();
+            draw_icon(&mut image, icon, (w - icon.width()) / 2);
+            [
+                (key.label.as_str(), 2, 20., accent),
+                (key.value.as_str(), 69, 25., Rgb([255; 3])),
+            ]
+        } else if key.caption.is_some() && key.gauge.is_none() {
+            [
+                (key.label.as_str(), 5, 19., accent),
+                (key.value.as_str(), 24, 40., Rgb([255; 3])),
+            ]
+        } else if key.caption.is_some() {
+            [
+                (key.label.as_str(), 6, 18., accent),
+                (key.value.as_str(), 26, 34., Rgb([255; 3])),
+            ]
+        } else {
+            [
+                (key.label.as_str(), 13, 18., accent),
+                (key.value.as_str(), 38, 31., Rgb([250; 3])),
+            ]
+        };
+        let footer = key
+            .caption
+            .as_deref()
+            .filter(|_| key.gauge.is_none())
+            .map(|text| (text, 67, 22., Rgb([255; 3])));
+        for (text, y, size, color) in lines.into_iter().chain(footer) {
             let size = crate::renderer::fit(font, text, size, w - 8);
             let x = (w as i32 - text_size(size, font, text).0 as i32) / 2;
             draw_text_mut(&mut image, color, x, y, size, font, text);
         }
         if let Some(percent) = key.gauge {
-            let bar = w - 20;
-            draw_filled_rect_mut(
-                &mut image,
-                Rect::at(10, 79).of_size(bar, 5),
-                Rgb([48, 61, 73]),
-            );
+            let (x, y, height) = if key.caption.is_some() {
+                (4, 64, 26)
+            } else {
+                (10, 79, 5)
+            };
+            let bar = w - 2 * x;
+            let rect = |width| Rect::at(x as i32, y).of_size(width, height);
+            draw_filled_rect_mut(&mut image, rect(bar), Rgb([48, 61, 73]));
             let fill = bar * u32::from(percent.min(100)) / 100;
-            if fill > 0 {
-                draw_filled_rect_mut(&mut image, Rect::at(10, 79).of_size(fill, 5), accent);
+            if let Some(text) = &key.caption {
+                // Darken the fill under the white countdown, retaining a bright edge.
+                if fill > 0 {
+                    draw_filled_rect_mut(&mut image, rect(fill), Rgb(key.accent.map(|v| v / 2)));
+                    draw_filled_rect_mut(
+                        &mut image,
+                        Rect::at(x as i32, y + height as i32 - 3).of_size(fill, 3),
+                        accent,
+                    );
+                }
+                let size = crate::renderer::fit(font, text, 18., bar - 4);
+                let left = (w - text_size(size, font, text).0) / 2;
+                draw_text_mut(
+                    &mut image,
+                    Rgb([255; 3]),
+                    left as i32,
+                    y + 3,
+                    size,
+                    font,
+                    text,
+                );
+            } else if fill > 0 {
+                draw_filled_rect_mut(&mut image, rect(fill), accent);
             }
         }
     }
     Ok(convert_image(Kind::Neo, DynamicImage::ImageRgb8(image))?)
+}
+
+fn draw_icon(image: &mut RgbImage, icon: &image::RgbaImage, x: u32) {
+    let y = (image.height() - icon.height()) / 2;
+    for (dx, dy, pixel) in icon.enumerate_pixels() {
+        let alpha = u16::from(pixel[3]);
+        let bg = image.get_pixel_mut(x + dx, y + dy);
+        for i in 0..3 {
+            bg[i] = ((u16::from(pixel[i]) * alpha + u16::from(bg[i]) * (255 - alpha) + 127) / 255)
+                as u8;
+        }
+    }
 }
 
 fn bar(font: &FontRef, d: &Dashboard) -> Result<Vec<u8>> {
@@ -237,16 +350,22 @@ fn bar(font: &FontRef, d: &Dashboard) -> Result<Vec<u8>> {
         .context("Missing Neo LCD format")?;
     let (w, h) = format.size;
     let mut image = RgbImage::from_pixel(w as u32, h as u32, Rgb([12, 14, 18]));
+    let left = if let Some(icon) = d.icon {
+        draw_icon(&mut image, icon.icon(), 6);
+        54
+    } else {
+        6
+    };
     for (text, y, size, color) in [
         (&d.heading, 3, 22., Rgb([255; 3])),
         (&d.detail, 31, 18., Rgb([115, 211, 235])),
     ] {
-        let width = w as u32 - 12;
+        let width = w as u32 - left - 6;
         let size = crate::renderer::fit(font, text, size, width).max(15.);
         draw_text_mut(
             &mut image,
             color,
-            6,
+            left as i32,
             y,
             size,
             font,
@@ -308,7 +427,8 @@ mod tests {
         };
         assert_eq!(draw(&mut host).len(), 9);
         assert!(draw(&mut host).is_empty());
-        tx.send(["editor".into(), "".into(), "".into()]).unwrap();
+        tx.send((["editor".into(), "".into(), "".into()], Weak::new()))
+            .unwrap();
         assert_eq!(draw(&mut host), [None]);
         assert_eq!(host.last.unwrap().detail, "editor");
     }
@@ -346,13 +466,13 @@ mod tests {
         };
         let dolphin = ["org.kde.dolphin".to_owned(), String::new(), String::new()];
         let other = ["editor".to_owned(), String::new(), String::new()];
-        tx.send(dolphin.clone())?;
+        tx.send((dolphin.clone(), Weak::new()))?;
         wait(&mut host, "Plugin available")?;
-        tx.send(other.clone())?;
+        tx.send((other.clone(), Weak::new()))?;
         host.press(4);
         wait(&mut host, "Apps")?;
         assert!(!root.path().join("installed/dolphin.json").exists());
-        tx.send(dolphin.clone())?;
+        tx.send((dolphin.clone(), Weak::new()))?;
         wait(&mut host, "Plugin available")?;
         host.press(4);
         wait(&mut host, "Dolphin")?;
@@ -360,10 +480,10 @@ mod tests {
             host.last.as_ref().unwrap().keys[1].as_ref().unwrap().label,
             "Projects"
         );
-        tx.send(other)?;
+        tx.send((other, Weak::new()))?;
         wait(&mut host, "Apps")?;
         assert!(host.last.as_ref().unwrap().keys.iter().all(Option::is_none));
-        tx.send(dolphin)?;
+        tx.send((dolphin, Weak::new()))?;
         wait(&mut host, "Dolphin")?;
         Ok(())
     }

@@ -10,7 +10,7 @@ use std::{
     env, fs,
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::mpsc,
+    sync::{Weak, mpsc},
     thread,
 };
 
@@ -20,6 +20,7 @@ pub(super) enum Permission {
     Display,
     Folders,
     Konsole,
+    T3code,
     Telemetry,
 }
 
@@ -93,9 +94,17 @@ impl Manifest {
     fn validate(&self) -> Result<()> {
         let m = self;
         ensure!(
-            matches!(m.api, 1 | 2) && valid_id(&m.id),
+            matches!(m.api, 1..=3) && valid_id(&m.id),
             "Invalid plugin ID or API version"
         );
+        if m.permission == Permission::T3code {
+            ensure!(
+                matches!(m.api, 2 | 3)
+                    && m.id == "t3code"
+                    && m.apps.iter().all(|s| super::t3code::matches(s)),
+                "Invalid T3 Code permission"
+            );
+        }
         if m.permission == Permission::Konsole {
             ensure!(
                 m.api == 2
@@ -178,6 +187,7 @@ impl Manifest {
         let access = match m.permission {
             Permission::Display => "Display",
             Permission::Folders => "Folders",
+            Permission::T3code => "T3 keys",
             Permission::Konsole => "Tabs/splits",
             Permission::Telemetry => "Game I/O",
         };
@@ -192,6 +202,8 @@ impl Manifest {
                 value: value.into(),
                 accent,
                 gauge: None,
+                caption: None,
+                provider: None,
                 selected: false,
             })
         };
@@ -342,7 +354,14 @@ pub(super) fn registrations(root: &Path) -> Vec<Registration> {
             let root = root.to_owned();
             Registration {
                 ids: pkg.manifest.apps.clone(),
-                start: Box::new(move || Box::new(Session::start(root.clone(), pkg.clone()))),
+                start: Box::new(move |focus| {
+                    Box::new(Session::start_with(
+                        root.clone(),
+                        pkg.clone(),
+                        focus,
+                        Companion::detect,
+                    ))
+                }),
             }
         })
         .collect()
@@ -484,20 +503,22 @@ struct Session {
 }
 
 impl Session {
+    #[cfg(test)]
     fn start(root: PathBuf, pkg: Entry) -> Self {
-        Self::start_with(root, pkg, Companion::detect)
+        Self::start_with(root, pkg, Weak::new(), Companion::detect)
     }
 
     fn start_with(
         root: PathBuf,
         pkg: Entry,
+        focus: Weak<()>,
         detect: impl FnOnce(Companion, &Path) -> Result<Plan> + Send + 'static,
     ) -> Self {
         let (keys, rx) = mpsc::sync_channel(8);
         let (tx, frames) = mpsc::channel();
         let shown = (0, Dashboard::message(&pkg.manifest.name, "Loading…"));
         thread::spawn(move || {
-            if let Err(e) = run(&root, &pkg, rx, &tx, detect) {
+            if let Err(e) = run(&root, &pkg, rx, &tx, focus, detect) {
                 eprintln!("Plugin {}: {e:#}", pkg.manifest.id);
                 let _ = tx.send((
                     0,
@@ -529,6 +550,7 @@ fn run(
     pkg: &Entry,
     rx: mpsc::Receiver<(u64, usize)>,
     tx: &mpsc::Sender<(u64, Dashboard)>,
+    focus: Weak<()>,
     detect: impl FnOnce(Companion, &Path) -> Result<Plan>,
 ) -> Result<()> {
     let path = pkg.manifest.installed_path(root);
@@ -613,13 +635,16 @@ fn run(
     runtime.activate();
     let generation = ui.generation + 1;
     tx.send((generation, panel.clone()))?;
+    // The panel can draw while udev registers the keyboard. An early tap
+    // stays queued until the device is ready and focus is checked again.
+    runtime.prepare_t3(focus);
     loop {
         let key = match rx.recv_timeout(runtime.interval()) {
             Ok((seen, k)) if seen == generation => Some(k),
             Ok(_) => continue,
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout)
-                if pinned.manifest.permission == Permission::Telemetry =>
+                if pinned.manifest.permission == Permission::Telemetry || runtime.poll_t3() =>
             {
                 None
             }
@@ -695,6 +720,29 @@ mod tests {
     }
 
     #[test]
+    fn t3_plugin_restricts_actions_and_navigates_without_input() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let mut pkg = Package::from_dir(&registry::directory().join("v3/t3code"))?;
+        let mut rt = runtime::Runtime::new(root.path(), &pkg)?;
+        assert_eq!(rt.frame(None)?.keys.iter().flatten().count(), 8);
+        let home = rt.frame(None)?;
+        assert_eq!(home.keys[5].as_ref().unwrap().label, "Effort");
+        assert_eq!(home.keys[6].as_ref().unwrap().label, "Usage");
+        assert!(rt.frame(Some(6))? == home);
+        assert!(rt.frame(Some(4)).is_err());
+        assert_eq!(rt.frame(Some(7))?.keys[0].as_ref().unwrap().value, "1");
+        assert!(rt.frame(Some(0)).is_err());
+        assert_eq!(rt.frame(Some(7))?.keys[4].as_ref().unwrap().label, "Model");
+        pkg.manifest.apps.push("other".into());
+        assert!(pkg.validate().is_err());
+        pkg.manifest.permission = Permission::Display;
+        let mut rt = runtime::Runtime::new(root.path(), &pkg)?;
+        rt.activate();
+        assert!(rt.frame(Some(0)).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn konsole_permission_and_calculator() -> Result<()> {
         let root = tempfile::tempdir()?;
         let mut p = Package::from_dir(&registry::directory().join("v2/konsole"))?;
@@ -764,7 +812,7 @@ mod tests {
     fn invalid_manifests_and_failed_scripts_are_not_installed() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let mut p = dolphin()?;
-        p.manifest.api = 3;
+        p.manifest.api = 4;
         assert!(p.validate().is_err());
         p.manifest.api = 1;
         p.manifest.id = "../bad".into();
@@ -957,6 +1005,7 @@ mod tests {
                 .into_iter()
                 .find(|p| p.manifest.id == "cities")
                 .unwrap(),
+            Weak::new(),
             |kind, root| kind.locate(root, &[root.join("Steam Library")], None),
         ))
     }

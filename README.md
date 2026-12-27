@@ -45,7 +45,7 @@ package checks below. Set `DECKIUM_REGISTRY` to a signed registry directory
 to use it instead of GitHub, for example `DECKIUM_REGISTRY=./registry cargo run`.
 
 Discovery caches metadata in
-`${XDG_DATA_HOME:-$HOME/.local/share}/deckium/registry/index-v2`. A missing or
+`${XDG_DATA_HOME:-$HOME/.local/share}/deckium/registry/index-v3`. A missing or
 invalid index leaves the last verified catalog available. The selected script
 is read from the registry on install or update. Installed plugins remain
 usable even if the registry and cache are both gone.
@@ -67,6 +67,81 @@ For a custom layout, add `{"name":"Apps","follow_focus":true,"buttons":[]}`.
 The KWin watcher runs while this page is open. It reports the active window’s
 class, resource name and desktop file ID over the session bus. No window titles
 are collected. Run `cargo test live_focus -- --ignored` to check Plasma support.
+
+### T3 Code
+
+Select **Home → Plugins → T3 Code → Install** (or focus T3 Code on Apps)
+and approve **T3 keys**. This requires the API 3 controller and lets this
+plugin request a fixed set of desktop shortcuts and show a project menu.
+
+| Top left | Top middle left | Top middle right | Top right |
+| --- | --- | --- | --- |
+| Previous thread | Next thread | New chat | Projects |
+| Model picker | Cycle effort | Usage | Numbered jumps |
+
+The main InfoBar shows the current thread title under **T3 Code**.
+Deckium reads it from T3’s local thread metadata and updates it when you
+switch or rename chats. Long titles end with an ellipsis.
+
+**Effort** shows the current level below the cycle arrow. Press it to send
+Ctrl+Period. Deckium reads the level from T3’s composer through AT-SPI, so
+changes made in T3 appear on the key too. A dash means the composer has no
+readable effort level.
+
+Tap **Usage** to
+cycle through the active provider’s limits in T3’s order. The first limit
+appears when the provider changes. The percentage and bar follow T3’s
+used or remaining preference in `client-settings.json`. The bar turns amber
+at 75% used and red at 90% used. When T3 reports a future reset time,
+the bar shows a countdown that updates locally between usage checks.
+A dash means no reading is available.
+The helper checks the active T3 desktop chat via AT-SPI and reads its provider
+instance from T3’s local SQLite database in read-only mode. It calls
+`t3 usage limits` every 30 seconds for cached limits. The CLI must be on
+Deckium’s PATH. Browsing models leaves the reading on the chat’s provider.
+
+**Model** shows the active chat’s provider icon and the compact model name
+from T3’s composer. Press it to open the picker. Before a message is sent,
+T3 can still report the previous provider for the thread. Deckium uses the
+picker row matching the new model for both the icon and usage. If it missed
+the selection, it uses the saved model or infers the provider from the model
+family. That fallback can be ambiguous for models shared by multiple providers.
+
+**Provider →** sends Ctrl+Shift+Down, cycles
+through the configured providers and Favorites, and refreshes the InfoBar and
+six model keys. **Back** toggles the picker closed. **Jump** opens numbered
+thread shortcuts. T3 interprets Ctrl+1 through Ctrl+6 according to whether
+the picker is open. Focus the composer if the terminal captures shortcuts.
+
+While the Neo model panel is open, Deckium checks T3’s pressed provider
+button via Linux AT-SPI and updates the six labels after mouse or keyboard
+switches. This requires Python 3, PyGObject, the Atspi 2.0 bindings and an
+enabled accessibility bus. Fully quit T3 and launch it with
+`--force-renderer-accessibility` if Electron does not expose its buttons.
+The helper sends the recognized provider ID and up to six model names
+from the picker’s Ctrl+1 through Ctrl+6 rows. Live rows take priority over
+local labels, even when the selected provider stays the same. Deckium keeps
+each provider’s last nonempty live list in memory until exit. Switching back
+shows those labels immediately while T3 refreshes them. Antigravity
+skips the shared catalog because it can differ from the account’s models.
+
+Without accessibility data, Deckium starts with Codex and tracks selections
+made on the Neo while T3 stays focused. The default order is Favorites, Codex, Claude,
+GitHub Copilot and Antigravity, skipping disabled providers. A missing model
+list leaves the numbered shortcuts available. Optional files under
+`data/t3code` in Deckium's data directory override these defaults.
+
+- `providers.json` lists picker tabs in order, e.g.
+  `["favorites","codex","githubCopilot","antigravity"]`.
+- `models.json` maps provider IDs to model labels in shortcut order, e.g.
+  `{"githubCopilot":["First model","Second model"]}`.
+
+Requires KWin, Linux write access to `/dev/uinput` and the default Linux T3
+shortcuts. Project keys run `t3 app` with a local directory. Put an array
+of absolute project paths in
+`${XDG_DATA_HOME:-$HOME/.local/share}/deckium/data/t3code/projects.json`.
+Deckium rereads this list each time Projects opens. Only existing folders
+appear, six per page. The plugin script never receives project paths.
 
 ### Konsole
 
@@ -134,7 +209,9 @@ access. The bottom row gives four choices.
 | --- | --- | --- | --- |
 | Review any companion, then install | Ask again on the next visit | Suppress future offers | Show description and version |
 
-Dolphin opens common folders including Home, Projects and Downloads. Cities
+Dolphin opens common folders such as Home, Projects and Downloads in the
+focused Dolphin window. It switches to a matching tab or opens a new tab in
+that window. If focus moves away, Deckium skips the request. Cities
 requests Game I/O access for telemetry and controls. Discovery uses the signed registry and your own local catalog. New registry installs and updates require network access unless you configured a local mirror.
 
 - `cargo run -- --plugins` lists available, installed and ignored packages and updates.

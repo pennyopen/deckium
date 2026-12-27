@@ -14,10 +14,9 @@ raw = subprocess.check_output(["openssl", "pkey", "-in", key, "-pubout", "-outfo
 if raw[:-32] != bytes.fromhex("302a300506032b6570032100") or raw[-32:] != public.read_bytes():
     raise SystemExit("Expected the Ed25519 key matching Deckium's pinned public key")
 
-# Newer controllers can use API 2 overrides. The original signed index and
-# scripts remain readable by controllers that only understand API 1.
+# Each catalog inherits earlier packages while leaving older clients a compatible index.
 packages = {}
-for api, directory in [(1, registry), (2, registry / "v2")]:
+for api, directory in [(1, registry), (2, registry / "v2"), (3, registry / "v3")]:
     for manifest in sorted(directory.glob("*/manifest.json")):
         folder = manifest.parent
         meta = json.loads(manifest.read_text())

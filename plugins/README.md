@@ -1,4 +1,4 @@
-# Deckium plugin APIs 1 and 2
+# Deckium plugin APIs 1–3
 
 A plugin consists of a UTF-8 `manifest.json` and a UTF-8 `main.rhai` in a
 directory named after its ID. Start with [Dolphin](../registry/dolphin) for
@@ -30,7 +30,7 @@ checkout. Run `cargo test live_github_registry -- --ignored` for the live check.
 For development packages, use the local catalog above. For a reviewed
 registry release, start from the latest registry main branch in the submodule,
 put the package manifest and script in
-`registry/<id>/` for API 1 or `registry/v2/<id>/` for API 2, increment its semantic version, then run
+`registry/<id>/` for API 1, `registry/v2/<id>/` for API 2 or `registry/v3/<id>/` for API 3, increment its semantic version, then run
 
 ```sh
 python3 plugins/sign-registry.py
@@ -50,10 +50,11 @@ repository and back it up securely. Running Deckium and testing the published
 index require only the public key. An independent registry operator must pin
 their own public key in their controller build.
 
-The helper signs two catalogs. API 1 clients use the root catalog. API 2
-clients use `v2/registry.json`, which includes API 1 packages except where
-an API 2 release with the same ID supersedes one. Keep the old scripts in
-place for older clients. Each controller checks the matching signature.
+The helper signs three catalogs. API 1 clients use the root catalog, API 2
+clients use `v2/registry.json`, and API 3 clients use `v3/registry.json`. Each
+newer catalog includes earlier packages except where a release with the same ID
+supersedes one. Keep the old scripts in place for older clients. Each
+controller checks the matching signature.
 
 The signature in `registry.sig` covers the exact bytes of `registry.json`.
 Schema 1 lists each manifest and the SHA-256 digest of its UTF-8 `main.rhai`.
@@ -81,6 +82,7 @@ The first match wins. Avoid duplicate app IDs. A package gets one permission.
 | `display` | Return keys and InfoBar content. |
 | `folders` | On a press, set `folder` to Home, Projects, Downloads, Documents, Desktop, Pictures, Music or Videos. Deckium opens the corresponding directory under the user's home in Dolphin. |
 | `telemetry` | Read a local JSON snapshot and send a short command to a companion on a press. |
+| `t3code` | API 3, T3 Code only. Request a fixed T3 shortcut or the host project picker. |
 | `konsole` | API 2, Konsole only. Invoke one of the window actions below on a key press. |
 
 The `konsole` permission requires ID `konsole` and app identifiers limited to
@@ -89,6 +91,15 @@ field to `new_tab`, `previous_tab`, `next_tab`, `next_pane`, `split_left_right`,
 `split_top_bottom` or `maximize_pane`. The host finds the active Konsole
 window on the session bus and supplies the corresponding action name.
 Initial renders and inactive previews cannot invoke actions.
+
+For the [T3 Code plugin](../registry/v3/t3code), the `t3code` frame field accepts
+`previous`, `next`, `new_chat`, `projects`, `model`, `provider`, `less`, `more`, or `slot1`
+through `slot6`. Only the installed plugin with ID `t3code` and matching
+T3 app identifiers can request these actions on a key press. The Apps watcher tracks KWin focus continuously.
+Each shortcut checks that its T3 focus session is still active immediately
+before dispatch. Switching away revokes pending shortcuts.
+These are desktop shortcuts, so custom bindings and focus changes can affect
+where they go. Project selection uses host-owned keys and a local path list.
 
 ## Rendering and events
 

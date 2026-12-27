@@ -260,6 +260,8 @@ impl Plan {
                 value: value.into(),
                 accent,
                 gauge: None,
+                caption: None,
+                provider: None,
                 selected: false,
             });
         }

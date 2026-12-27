@@ -14,6 +14,8 @@ fn tile(label: &str, value: &str, accent: [u8; 3]) -> Option<Tile> {
         accent,
         selected: false,
         gauge: None,
+        caption: None,
+        provider: None,
     })
 }
 
@@ -434,10 +436,10 @@ mod tests {
         }
         let mut s = start(Ok(dir.path().into()), Companion::detect);
         assert_eq!(next(&mut s).heading, "Plugins · 1 / 2");
-        assert_eq!(press(&mut s, 7).keys[0].as_ref().unwrap().value, "Test 3");
+        assert_eq!(press(&mut s, 7).keys[0].as_ref().unwrap().value, "Test 2");
         assert_eq!(press(&mut s, 0).keys[0].as_ref().unwrap().label, "Local");
         assert!(press(&mut s, 4).detail.starts_with("Failed"));
-        assert!(!dir.path().join("installed/test-3.json").exists());
+        assert!(!dir.path().join("installed/test-2.json").exists());
         assert_eq!(press(&mut s, 6).heading, "Plugins · 1 / 2");
         Ok(())
     }

@@ -20,6 +20,7 @@ struct Frame {
     page: i64,
     folder: Option<String>,
     command: Option<String>,
+    t3code: Option<super::t3code::Action>,
     konsole: Option<super::konsole::Action>,
 }
 
@@ -27,6 +28,7 @@ pub(super) struct Runtime {
     engine: Engine,
     ast: AST,
     permission: Permission,
+    t3: super::t3code::Controls,
     dir: PathBuf,
     page: i64,
     session_file: Option<String>,
@@ -57,6 +59,7 @@ impl Runtime {
             engine,
             ast,
             permission: pkg.manifest.permission,
+            t3: Default::default(),
             dir: root.join("data").join(&pkg.manifest.id),
             page: 0,
             session_file: pkg.manifest.session_file.clone(),
@@ -66,8 +69,22 @@ impl Runtime {
         })
     }
 
+    pub fn prepare_t3(&mut self, focus: std::sync::Weak<()>) {
+        if self.permission == Permission::T3code {
+            self.t3.prepare(focus);
+        }
+    }
+
+    pub fn poll_t3(&mut self) -> bool {
+        self.t3.poll(&self.dir)
+    }
+
     pub fn interval(&self) -> Duration {
-        Duration::from_millis(if self.session_file.is_some() {
+        Duration::from_millis(if self.t3.waiting_for_models() {
+            40
+        } else if self.permission == Permission::T3code {
+            100
+        } else if self.session_file.is_some() {
             250
         } else {
             500
@@ -120,6 +137,9 @@ impl Runtime {
         self.keep_alive();
         let mut data = self.telemetry();
         let mut key = key;
+        if let Some(menu) = self.t3.project_key(&mut key) {
+            return Ok(menu);
+        }
         if self.session_file.is_some() {
             let session = data
                 .get("session")
@@ -159,6 +179,27 @@ impl Runtime {
                 );
             }
             d.keys[i] = key;
+        }
+        if let Some(action) = frame.t3code {
+            ensure!(
+                self.active
+                    && key.is_some()
+                    && self.permission == Permission::T3code
+                    && frame.konsole.is_none()
+                    && frame.folder.is_none()
+                    && frame.command.is_none(),
+                "T3 Code access denied"
+            );
+            if let Err(e) = self.t3.run(action, &self.dir, &mut d) {
+                eprintln!("T3 Code: {e:#}");
+                // Keep the visible keys on the prior page if opening the picker failed.
+                let mut previous = self.frame(None)?;
+                previous.detail = e.to_string();
+                return Ok(previous);
+            }
+        }
+        if self.permission == Permission::T3code {
+            self.t3.labels(frame.t3code, key, &mut d, &self.dir);
         }
         if let Some(action) = frame.konsole {
             ensure!(
