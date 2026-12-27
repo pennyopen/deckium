@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use crate::action::Action;
 use crate::config::{Button, KEYS, Panel};
 use ab_glyph::{Font, FontRef};

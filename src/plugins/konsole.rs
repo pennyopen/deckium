@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Only named window actions are exposed. A plugin cannot choose a D-Bus
 //! destination, send terminal input, or access session contents.
 use super::kde;

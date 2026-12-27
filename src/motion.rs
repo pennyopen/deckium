@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Optional Apple Music artist portraits and motion artwork. Only resolve public catalog IDs and
 //! silent, single-file artwork renditions. Other formats retain the MPRIS cover.
 use anyhow::{Context, Result, ensure};

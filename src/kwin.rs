@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Scope temporary KWin scripts to individual Deckium actions.
 use anyhow::{Context, Result, ensure};
 use dbus::blocking::Connection;

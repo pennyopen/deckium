@@ -172,3 +172,11 @@ runtime uses Rhai with module loading and eval disabled and limits script
 operations, recursion and data sizes. Plugins share the controller process.
 These limits do not provide OS-level isolation. Plugin errors are logged
 and shown on the InfoBar. Only the approved local copy runs on focus.
+
+## Licensing
+
+The [MIT License](LICENSE) applies to the first-party plugin examples under
+`examples/` and the Cities companion under `cities/`. The
+[public registry](../registry) carries its own MIT notice. Independent
+plugins may use a license chosen by their authors. The controller’s built-in
+plugin runtime and the registry signing tool use [MPL 2.0](../LICENSE).

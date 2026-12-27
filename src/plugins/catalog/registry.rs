@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Only the signed index is needed to discover integrations. Scripts are
 //! read and checked against the reviewed release after the user opts in.
 use super::*;

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MPL-2.0
 # Package the native release build on an Ubuntu runner.
 set -euo pipefail
 
@@ -17,7 +18,11 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$out" "$tmp/$name"
 install -m755 target/release/deck-controller "$tmp/$name/deckium"
 strip --strip-unneeded "$tmp/$name/deckium"
-install -m644 README.md assets/panels.json assets/font-LICENSE assets/icons/copilot-LICENSE packaging/70-deckium.rules "$tmp/$name/"
+python3 packaging/notices.py > "$tmp/THIRD-PARTY-NOTICES.txt"
+docs=(README.md assets/panels.json LICENSE assets/font-LICENSE assets/icons/copilot-LICENSE
+      "$tmp/THIRD-PARTY-NOTICES.txt")
+install -m644 "${docs[@]}" packaging/70-deckium.rules "$tmp/$name/"
+install -m644 plugins/LICENSE "$tmp/$name/plugins-LICENSE"
 "$tmp/$name/deckium" --check
 "$tmp/$name/deckium" --check "$tmp/$name/panels.json"
 tar -C "$tmp" -czf "$out/$name.tar.gz" "$name"
@@ -26,7 +31,8 @@ pkg="$tmp/pkg"
 mkdir -p "$pkg/DEBIAN" "$pkg/usr/share/doc/deckium"
 install -Dm755 "$tmp/$name/deckium" "$pkg/usr/bin/deckium"
 install -Dm644 packaging/70-deckium.rules "$pkg/lib/udev/rules.d/70-deckium.rules"
-install -m644 README.md assets/panels.json assets/font-LICENSE assets/icons/copilot-LICENSE "$pkg/usr/share/doc/deckium/"
+install -m644 "${docs[@]}" "$tmp/$name/plugins-LICENSE" "$pkg/usr/share/doc/deckium/"
+install -m644 LICENSE "$pkg/usr/share/doc/deckium/copyright"
 cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: deckium
 Version: $version

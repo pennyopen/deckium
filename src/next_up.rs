@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use crate::media::{Playback, Status, Track};
 use image::RgbImage;
 use std::{

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use crate::action::Action;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;

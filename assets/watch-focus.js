@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // Send application identifiers only. No window titles or document names.
 function report() {
     const w = workspace.activeWindow;

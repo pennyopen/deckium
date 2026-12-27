@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Trusted, registry-backed companion installers. A manifest can request a known
 //! component but cannot supply an executable, install path, or shell command.
 use super::{Dashboard, Tile, catalog::registry};

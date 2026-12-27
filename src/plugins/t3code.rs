@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! T3's desktop shortcuts and a host-owned chooser for local projects.
 use super::{Dashboard, Provider, Tile};
 use anyhow::{Context, Result, ensure};

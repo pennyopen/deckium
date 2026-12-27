@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use std::{process::Command, thread};
 

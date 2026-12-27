@@ -1,2 +1,3 @@
+# SPDX-License-Identifier: MPL-2.0
 # Allow the active desktop user to control an Elgato Stream Deck Neo.
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0fd9", ATTRS{idProduct}=="009a", TAG+="uaccess"

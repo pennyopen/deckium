@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // The default browser may reuse a window, including one on another desktop.
 // Wait for the recipient instead of guessing from the stacking order.
 const deadline = Date.now() + 8000;

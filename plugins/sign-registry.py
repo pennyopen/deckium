@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
 """Build a signed local registry from reviewed package directories."""
 import hashlib
 import json

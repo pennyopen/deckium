@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 // Loaded only while Deckium starts Sidra for a playlist. Never touch existing
 // windows. Expire even if the controller exits before it can unload the script.
 const deadline = Date.now() + 45000;

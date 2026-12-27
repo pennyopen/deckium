@@ -446,3 +446,21 @@ action. Optional icons are short strings drawn with the bundled DejaVu Sans font
 
 Only load trusted configurations. Launch actions run programs as your user.
 Arguments are literal strings with no shell expansion. Restart to reload changes.
+
+## License
+
+Deckium’s controller and supporting tools are licensed under the
+[Mozilla Public License 2.0](LICENSE) (`MPL-2.0`). Source for each published
+build is available from the corresponding tag on the
+[releases page](https://github.com/pennyopen/deckium/releases).
+
+The [first-party plugins](https://github.com/pennyopen/deckium-plugins),
+[Cities companion source](plugins/cities) and [example plugins](plugins/examples)
+use the [MIT License](plugins/LICENSE). Independent plugin authors may choose
+their own licenses.
+
+The Deckium name and logos are reserved separately. These software licenses
+grant no trademark rights. Third-party assets retain their original terms,
+including the [font](assets/font-LICENSE) and [Copilot icon](assets/icons/copilot-LICENSE).
+Release packages include a list of Rust dependencies with versioned source
+links and license notices in `THIRD-PARTY-NOTICES.txt`.

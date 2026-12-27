@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Report T3 picker rows or the active chat’s title, model, effort and usage limits."""
 import json
 import math

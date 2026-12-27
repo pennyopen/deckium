@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use crate::renderer::fit;
 use ab_glyph::FontRef;
 use anyhow::{Context, Result};

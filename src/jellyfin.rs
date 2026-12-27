@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Local Jellyfin sessions. Network and keyring operations stay off the HID loop.
 use crate::{action::Control, media::Status};
 use anyhow::{Context, Result, ensure};

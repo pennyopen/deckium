@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Run with python3 -m unittest discover -s tests on a host with python-gobject."""
 from contextlib import ExitStack
 import runpy

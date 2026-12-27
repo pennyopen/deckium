@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Package discovery is local. Only a pinned copy in installed/ can run.
 use super::{
     Dashboard, Plugin, Registration, Tile,

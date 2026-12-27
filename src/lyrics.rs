@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 use crate::media::{Position, Track};
 use ab_glyph::FontRef;
 use imageproc::drawing::text_size;

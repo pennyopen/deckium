@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! Find the active KDE window at dispatch time, including in multi-window processes.
 use anyhow::{Result, bail};
 use dbus::blocking::{Connection, Proxy, stdintf::org_freedesktop_dbus::Properties};

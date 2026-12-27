@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MPL-2.0
 //! On-device catalog. Only the focused Apps host activates a plugin.
 use super::*;
 
