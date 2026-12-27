@@ -28,6 +28,7 @@ pub(super) struct Runtime {
     engine: Engine,
     ast: AST,
     permission: Permission,
+    dolphin: bool,
     t3: super::t3code::Controls,
     dir: PathBuf,
     page: i64,
@@ -60,6 +61,7 @@ impl Runtime {
             ast,
             permission: pkg.manifest.permission,
             t3: Default::default(),
+            dolphin: pkg.manifest.id == "dolphin",
             dir: root.join("data").join(&pkg.manifest.id),
             page: 0,
             session_file: pkg.manifest.session_file.clone(),
@@ -217,7 +219,7 @@ impl Runtime {
         }
         if let Some(folder) = frame.folder {
             ensure!(
-                key.is_some() && self.permission == Permission::Folders,
+                self.active && key.is_some() && self.permission == Permission::Folders,
                 "Folder access denied"
             );
             ensure!(
@@ -238,10 +240,15 @@ impl Runtime {
             if folder != "Home" {
                 path.push(folder);
             }
-            if path.is_dir() {
-                crate::action::launch("dolphin", &[path.to_string_lossy().into_owned()])?;
-            } else {
+            if !path.is_dir() {
                 d.detail = "Folder unavailable".into();
+            } else if self.dolphin {
+                if let Err(e) = super::kde::open_folder(&path) {
+                    eprintln!("Dolphin: {e:#}");
+                    d.detail = "Check active Dolphin window".into();
+                }
+            } else {
+                crate::action::launch("dolphin", &[path.to_string_lossy().into_owned()])?;
             }
         }
         if let Some(command) = frame.command {

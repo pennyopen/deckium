@@ -80,7 +80,7 @@ The first match wins. Avoid duplicate app IDs. A package gets one permission.
 | Permission | Available actions |
 | --- | --- |
 | `display` | Return keys and InfoBar content. |
-| `folders` | On a press, set `folder` to Home, Projects, Downloads, Documents, Desktop, Pictures, Music or Videos. Deckium opens the corresponding directory under the user's home in Dolphin. |
+| `folders` | On a press, set `folder` to Home, Projects, Downloads, Documents, Desktop, Pictures, Music or Videos. The Dolphin plugin targets the active Dolphin window and reuses a matching tab. Other plugins launch Dolphin with the requested folder. |
 | `telemetry` | Read a local JSON snapshot and send a short command to a companion on a press. |
 | `t3code` | API 3, T3 Code only. Request a fixed T3 shortcut or the host project picker. |
 | `konsole` | API 2, Konsole only. Invoke one of the window actions below on a key press. |

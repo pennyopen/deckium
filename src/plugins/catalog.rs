@@ -720,6 +720,40 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires a disposable active Dolphin with Projects and Music under HOME"]
+    fn live_dolphin_navigation() -> Result<()> {
+        use crate::plugins::kde;
+        use dbus::blocking::{Connection, stdintf::org_freedesktop_dbus::Properties};
+        let service = env::var("DECKIUM_TEST_DOLPHIN")?;
+        let conn = Connection::new_session()?;
+        let window = kde::active(&conn, kde::App::Dolphin)?;
+        assert_eq!(&*window.destination, service);
+        let root = tempfile::tempdir()?;
+        let mut rt = runtime::Runtime::new(root.path(), &dolphin()?)?;
+        rt.frame(None)?;
+        assert!(rt.frame(Some(1)).is_err());
+        rt.activate();
+        for (index, folder) in [(1, "Projects"), (6, "Music"), (1, "Projects")] {
+            assert_eq!(rt.frame(Some(index))?.detail, folder);
+            let start = std::time::Instant::now();
+            while !window
+                .get::<String>("org.qtproject.Qt.QWidget", "windowTitle")?
+                .starts_with(folder)
+            {
+                ensure!(
+                    start.elapsed() < Duration::from_secs(3),
+                    "Folder did not change"
+                );
+                thread::sleep(Duration::from_millis(20));
+            }
+            let active = kde::active(&conn, kde::App::Dolphin)?;
+            assert_eq!(window.destination, active.destination);
+            assert_eq!(window.path, active.path);
+        }
+        Ok(())
+    }
+
+    #[test]
     fn t3_plugin_restricts_actions_and_navigates_without_input() -> Result<()> {
         let root = tempfile::tempdir()?;
         let mut pkg = Package::from_dir(&registry::directory().join("v3/t3code"))?;
