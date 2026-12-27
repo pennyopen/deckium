@@ -1,0 +1,9 @@
+{
+  "api": 1,
+  "id": "race-demo",
+  "name": "Race Demo",
+  "version": "1.0.0",
+  "apps": ["deckium-race-demo"],
+  "description": "Driving telemetry demo",
+  "permission": "telemetry"
+}

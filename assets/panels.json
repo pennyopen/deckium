@@ -1,0 +1,49 @@
+[
+  {
+    "name": "Home",
+    "buttons": [
+      {"position": 0, "label": "Terminal", "icon": ">_", "background": "#253653", "action": {"type": "launch_application", "command": "konsole", "args": []}},
+      {"position": 1, "label": "Editor", "icon": "</>", "background": "#184E74", "action": {"type": "launch_application", "command": "code", "args": []}},
+      {"position": 2, "label": "Browser", "icon": "◎", "background": "#883F23", "action": {"type": "launch_application", "command": "helium-browser", "args": []}},
+      {"position": 3, "label": "Files", "icon": "▤", "background": "#166056", "action": {"type": "launch_application", "command": "dolphin", "args": []}},
+      {"position": 6, "label": "Plugins", "icon": "⚙", "background": "#215770", "action": {"type": "open_plugins"}},
+      {"position": 7, "label": "Panels", "icon": "▦", "background": "#633694", "action": {"type": "next_panel"}}
+    ]
+  },
+  {
+    "name": "Development",
+    "buttons": [
+      {"position": 0, "label": "Terminal", "icon": ">_", "background": "#253653", "action": {"type": "launch_application", "command": "konsole", "args": []}},
+      {"position": 1, "label": "New window", "icon": "</>", "background": "#184E74", "action": {"type": "launch_application", "command": "code", "args": ["--new-window"]}},
+      {"position": 2, "label": "Kate", "icon": "✎", "background": "#52316B", "action": {"type": "launch_application", "command": "kate", "args": []}},
+      {"position": 3, "label": "Files", "icon": "⌂", "background": "#166056", "action": {"type": "launch_application", "command": "dolphin"}},
+      {"position": 4, "label": "Rust docs", "icon": "R", "background": "#883F23", "action": {"type": "launch_application", "command": "helium-browser", "args": ["https://doc.rust-lang.org/"]}},
+      {"position": 5, "label": "Crates", "icon": "◇", "background": "#694020", "action": {"type": "launch_application", "command": "helium-browser", "args": ["https://crates.io/"]}},
+      {"position": 6, "label": "GitHub", "icon": "GH", "background": "#303648", "action": {"type": "launch_application", "command": "helium-browser", "args": ["https://github.com/"]}},
+      {"position": 7, "label": "Panels", "icon": "▦", "background": "#633694", "action": {"type": "next_panel"}}
+    ]
+  },
+  {
+    "name": "System",
+    "buttons": [
+      {"position": 0, "label": "Settings", "icon": "⚙", "background": "#314766", "action": {"type": "launch_application", "command": "systemsettings", "args": []}},
+      {"position": 1, "label": "Monitor", "icon": "∿", "background": "#166056", "action": {"type": "launch_application", "command": "plasma-systemmonitor", "args": []}},
+      {"position": 2, "label": "Calculator", "icon": "±", "background": "#52316B", "action": {"type": "launch_application", "command": "kcalc", "args": []}},
+      {"position": 3, "label": "Screenshot", "icon": "⊡", "background": "#883F23", "action": {"type": "launch_application", "command": "spectacle", "args": []}},
+      {"position": 7, "label": "Panels", "icon": "▦", "background": "#633694", "action": {"type": "next_panel"}}
+    ]
+  },
+  {"name": "Apps", "follow_focus": true, "buttons": []},
+  {
+    "name": "Media",
+    "buttons": [
+      {"position": 0, "label": "Previous", "icon": "|◀", "background": "#293550", "action": {"type": "media", "control": "previous"}, "idle": {"type": "open_sidra"}},
+      {"position": 1, "label": "Play/Pause", "icon": "▶ Ⅱ", "background": "#206249", "action": {"type": "media", "control": "play_pause"}, "idle": {"type": "sidra_playlist", "url": "https://music.apple.com/lv/playlist/katru-dienu/pl.u-11zBJyatN02BPG8"}},
+      {"position": 2, "label": "Next", "icon": "▶|", "background": "#293550", "action": {"type": "media", "control": "next"}, "idle": {"type": "blank"}},
+      {"position": 3, "label": "Lyrics", "icon": "♫", "background": "#633694", "action": {"type": "toggle_lyrics"}},
+      {"position": 4, "label": "Quieter", "icon": "−", "background": "#293550", "action": {"type": "launch_application", "command": "wpctl", "args": ["set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]}},
+      {"position": 5, "label": "Mute", "icon": "×", "background": "#783639", "action": {"type": "launch_application", "command": "wpctl", "args": ["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]}},
+      {"position": 6, "label": "Louder", "icon": "+", "background": "#293550", "action": {"type": "launch_application", "command": "wpctl", "args": ["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", "5%+"]}}
+    ]
+  }
+]

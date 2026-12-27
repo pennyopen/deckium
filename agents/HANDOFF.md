@@ -1,4 +1,4 @@
-# Stream Deck Neo — development handoff
+# Deckium — development handoff
 
 ## Current environment
 - Developer: Tom; CachyOS (Arch-based Linux), KDE Plasma on Wayland.
@@ -78,5 +78,5 @@ Example proposed button configuration (schema not finalized):
 ## Working conventions and limitations
 - Keep the working hardware layer intact and make small testable changes. Use actual crate source/API signatures; earlier generated code had two Result/Option type mismatches, both fixed above.
 - The user has the physical device; ask them to run hardware tests when needed. This handoff does not include repository contents or claim any new code has been compiled.
-- No final product name, license, configuration schema, GUI design, or release strategy has been chosen.
+- No license, configuration schema, GUI design, or release strategy has been chosen. The product name will be Deckium.
 - Prioritize backend rendering/action/panel functionality over GUI work next.
