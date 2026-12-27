@@ -1,4 +1,5 @@
 """Run with python3 -m unittest discover -s tests on a host with python-gobject."""
+from contextlib import ExitStack
 import runpy
 import unittest
 from pathlib import Path
@@ -16,12 +17,14 @@ class ComposerSelection(unittest.TestCase):
         self.trigger.get_state_set.return_value.contains.return_value = True
         self.picker = Mock(return_value=None)
         self.thread = Mock(return_value=("thread", "codex", "codex", "gpt-6.3-astra", "First chat"))
-        self.enterContext(patch.dict(
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch.dict(
             ChatStatus.poll_composer.__globals__,
             frames_for_t3=lambda: iter([1]), model_button=lambda _: self.trigger,
             provider=self.picker, active_thread=self.thread,
         ))
-        self.enterContext(patch("builtins.print"))
+        stack.enter_context(patch("builtins.print"))
         self.chat = ChatStatus()
         self.chat.refresh_at = float("inf")
         self.chat.data = {"accounts": [

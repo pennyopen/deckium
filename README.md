@@ -1,7 +1,7 @@
 # Deckium
 
 Linux controller for the eight-key Stream Deck Neo. Exit OpenDeck and any other
-controller instance before running `cargo run`. The two touch points cycle
+controller instance before starting Deckium. The two touch points cycle
 backward and forward with wraparound. The Panels key advances one page.
 While an MPRIS player is playing, the InfoBar shows cover art, title and
 artists. Long titles scroll left, pausing at each end before repeating.
@@ -9,11 +9,70 @@ Pausing keeps the current media visible with an amber pause indicator.
 Stopping restores the active page name, page number and
 local time. Missing artwork falls back to a music note. Deckium reads local
 file URLs directly and uses curl for HTTP(S) covers supplied by the player.
-Building requires pkg-config and the D-Bus development libraries.
 
 Home opens Konsole, VS Code, Helium and Dolphin. Development includes editor
 and website shortcuts. System includes KDE utilities. Missing programs and failed
 actions are logged to stderr.
+
+## Installation
+
+Download [the latest Linux release](https://github.com/pennyopen/deckium/releases/latest).
+For Intel and AMD PCs choose **amd64** (.deb) or **x86_64** (.tar.gz).
+For 64-bit ARM choose **arm64** (.deb) or **aarch64** (.tar.gz).
+Run Deckium as your normal desktop user. The controller runs in the foreground
+until you press Ctrl+C.
+
+### Ubuntu 22.04 or newer and Debian 12 or newer
+
+From the directory containing the downloaded package, install the matching
+file. This example uses the Intel/AMD build.
+
+```sh
+sudo apt install ./deckium_*_amd64.deb
+deckium --check
+deckium
+```
+
+The package installs a udev rule for the Neo. Unplug and reconnect the device
+after installation to apply the rule.
+
+### Other Linux distributions
+
+Use the matching archive on a glibc-based distribution with glibc 2.35 or
+newer, libgcc, libudev, D-Bus, curl and CA certificates. For example, with
+one x86_64 archive in your downloads directory, run
+
+```sh
+tar -xzf deckium-*-linux-x86_64.tar.gz
+cd deckium-*-linux-x86_64
+./deckium --check
+./deckium
+```
+
+If your desktop user cannot open the Neo, install the included rule, reload
+udev and reconnect the device.
+
+```sh
+sudo install -Dm644 70-deckium.rules /etc/udev/rules.d/70-deckium.rules
+sudo udevadm control --reload-rules
+```
+
+Both packages include an example `panels.json`. To verify a download,
+put `SHA256SUMS` beside the package and run `sha256sum --ignore-missing -c SHA256SUMS`.
+The release builds embed the default layout. Replace `cargo run --` with
+`deckium` (or `./deckium`) in the examples below.
+
+### Building and publishing
+
+Use stable Rust, a C compiler, pkg-config, and the D-Bus and udev development
+headers. On Ubuntu install `build-essential pkg-config libdbus-1-dev libudev-dev`.
+Run `cargo build --locked --release` and start `target/release/deck-controller`.
+
+GitHub Actions tests and packages each pull request and push to `master`.
+To publish a new stable release, bump the package version in `Cargo.toml`
+and update `Cargo.lock`. After both architectures pass, the latest commit
+on `master` gets a release tagged `vMAJOR.MINOR.PATCH` if that version has
+not been published. Existing releases stay unchanged.
 
 ## Plugin manager
 

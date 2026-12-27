@@ -1,0 +1,99 @@
+name: Build and release Deckium
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libdbus-1-dev libudev-dev python3-gi gir1.2-atspi-2.0
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Test and build
+        run: |
+          /usr/bin/python3 -B -m unittest discover -s tests
+          cargo test --release --locked
+          cargo build --release --locked
+      - name: Package and smoke-test downloads
+        id: package
+        run: packaging/linux.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: deckium-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish new Cargo version
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: deckium-release
+    env:
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: deckium-*
+          merge-multiple: true
+          path: dist
+      - name: Publish once per version
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists, leaving it untouched."
+            exit 0
+          fi
+          head=$(gh api "repos/$GH_REPO/commits/master" --jq .sha)
+          if [[ $head != "$GITHUB_SHA" ]]; then
+            echo "A newer master build superseded this one."
+            exit 0
+          fi
+          files=("deckium-$VERSION-linux-x86_64.tar.gz" "deckium-$VERSION-linux-aarch64.tar.gz"
+                 "deckium_${VERSION}_amd64.deb" "deckium_${VERSION}_arm64.deb")
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat > notes.md <<NOTES
+          Linux builds for the Elgato Stream Deck Neo. For most Intel and AMD PCs choose **amd64** or **x86_64**. For 64-bit ARM choose **arm64** or **aarch64**.
+
+          On Ubuntu 22.04 or newer, install the matching .deb with **sudo apt install ./deckium_${VERSION}_amd64.deb** (substitute arm64 on ARM). Otherwise extract the matching .tar.gz. Reconnect the Neo and run **deckium** or **./deckium** as your normal user.
+
+          [Setup, USB permissions and configuration](https://github.com/$GH_REPO/blob/$tag/README.md#installation)
+          NOTES
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Deckium $tag" \
+            --notes-file notes.md "${files[@]}" SHA256SUMS

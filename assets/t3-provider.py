@@ -206,7 +206,7 @@ def reset_countdown(timestamp, now):
     if not isinstance(timestamp, str):
         return None
     try:
-        reset = datetime.fromisoformat(timestamp)
+        reset = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
         if reset.tzinfo is None:
             return None
         seconds = math.ceil(reset.timestamp() - now)
