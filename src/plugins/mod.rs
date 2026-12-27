@@ -1,6 +1,7 @@
 //! Focus-aware app integrations. Plugins supply a display model, never HID events.
 pub(crate) mod catalog;
 mod companion;
+mod konsole;
 mod runtime;
 
 use crate::config::KEYS;

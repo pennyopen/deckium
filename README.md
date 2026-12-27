@@ -45,7 +45,7 @@ package checks below. Set `DECKIUM_REGISTRY` to a signed registry directory
 to use it instead of GitHub, for example `DECKIUM_REGISTRY=./registry cargo run`.
 
 Discovery caches metadata in
-`${XDG_DATA_HOME:-$HOME/.local/share}/deckium/registry/index`. A missing or
+`${XDG_DATA_HOME:-$HOME/.local/share}/deckium/registry/index-v2`. A missing or
 invalid index leaves the last verified catalog available. The selected script
 is read from the registry on install or update. Installed plugins remain
 usable even if the registry and cache are both gone.
@@ -67,6 +67,18 @@ For a custom layout, add `{"name":"Apps","follow_focus":true,"buttons":[]}`.
 The KWin watcher runs while this page is open. It reports the active window’s
 class, resource name and desktop file ID over the session bus. No window titles
 are collected. Run `cargo test live_focus -- --ignored` to check Plasma support.
+
+### Konsole
+
+Select **Home → Plugins → Konsole → Update** (or **Install**) and approve
+**Tabs/splits**. With Konsole focused on Apps, the top row opens a new tab,
+moves to the previous or next tab, or cycles panes. The bottom row splits
+left/right or top/bottom, toggles pane maximization, or opens the chmod
+calculator. Its bottom right key returns to controls.
+
+This requires the API 2 controller and Konsole's KDE D-Bus window actions.
+Only the active Konsole window receives actions. No terminal input or output
+is exposed to the plugin.
 
 ### Cities: Skylines II
 

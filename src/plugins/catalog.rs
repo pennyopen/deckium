@@ -19,6 +19,7 @@ use std::{
 pub(super) enum Permission {
     Display,
     Folders,
+    Konsole,
     Telemetry,
 }
 
@@ -92,9 +93,19 @@ impl Manifest {
     fn validate(&self) -> Result<()> {
         let m = self;
         ensure!(
-            m.api == 1 && valid_id(&m.id),
+            matches!(m.api, 1 | 2) && valid_id(&m.id),
             "Invalid plugin ID or API version"
         );
+        if m.permission == Permission::Konsole {
+            ensure!(
+                m.api == 2
+                    && m.id == "konsole"
+                    && m.apps
+                        .iter()
+                        .all(|id| matches!(id.as_str(), "org.kde.konsole" | "konsole")),
+                "Invalid Konsole permission"
+            );
+        }
         if let Some(kind) = m.companion {
             ensure!(
                 kind.plugin() == m.id
@@ -167,6 +178,7 @@ impl Manifest {
         let access = match m.permission {
             Permission::Display => "Display",
             Permission::Folders => "Folders",
+            Permission::Konsole => "Tabs/splits",
             Permission::Telemetry => "Game I/O",
         };
         let mut d = if details {
@@ -683,10 +695,76 @@ mod tests {
     }
 
     #[test]
+    fn konsole_permission_and_calculator() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let mut p = Package::from_dir(&registry::directory().join("v2/konsole"))?;
+        let mut preview = runtime::Runtime::new(root.path(), &p)?;
+        assert_eq!(preview.frame(None)?.heading, "Konsole");
+        assert!(preview.frame(Some(0)).is_err());
+        assert_eq!(preview.frame(Some(7))?.heading, "chmod 644 <file>");
+        assert_eq!(preview.frame(Some(6))?.heading, "chmod 744 <file>");
+        assert_eq!(preview.frame(Some(7))?.heading, "Konsole");
+        p.manifest.api = 1;
+        assert!(p.validate().is_err());
+        p.manifest.api = 2;
+        p.manifest.apps.push("other".into());
+        assert!(p.validate().is_err());
+        p.manifest.permission = Permission::Display;
+        let mut rt = runtime::Runtime::new(root.path(), &p)?;
+        rt.activate();
+        assert!(rt.frame(Some(0)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a disposable Konsole on a private session bus"]
+    fn live_konsole_actions() -> Result<()> {
+        let service = env::var("DECKIUM_TEST_KONSOLE")?;
+        let conn = dbus::blocking::Connection::new_session()?;
+        let proxy = conn.with_proxy(service, "/Windows/1", Duration::from_secs(2));
+        let query = |method: &str| -> Result<i32> {
+            let (n,): (i32,) = proxy.method_call("org.kde.konsole.Window", method, ())?;
+            Ok(n)
+        };
+        let root = tempfile::tempdir()?;
+        let pkg = Package::from_dir(&registry::directory().join("v2/konsole"))?;
+        let mut rt = runtime::Runtime::new(root.path(), &pkg)?;
+        let panel = rt.frame(None)?;
+        rt.activate();
+        let mut press = |key: usize| -> Result<()> {
+            let frame = rt.frame(Some(key))?;
+            assert_eq!(frame.detail, panel.keys[key].as_ref().unwrap().label);
+            Ok(())
+        };
+        assert_eq!(query("sessionCount")?, 1);
+        let first = query("currentSession")?;
+        press(0)?;
+        assert_eq!(query("sessionCount")?, 2);
+        let second = query("currentSession")?;
+        assert_ne!(first, second);
+        press(1)?;
+        assert_eq!(query("currentSession")?, first);
+        press(2)?;
+        assert_eq!(query("currentSession")?, second);
+        press(4)?;
+        let pane = query("currentSession")?;
+        press(3)?;
+        assert_ne!(query("currentSession")?, pane);
+        press(6)?;
+        press(6)?;
+        press(5)?;
+        assert_eq!(query("sessionCount")?, 4);
+        let (views,): (Vec<String>,) =
+            proxy.method_call("org.kde.konsole.Window", "viewHierarchy", ())?;
+        assert!(views.iter().any(|v| v.contains('[') && v.contains('{')));
+        Ok(())
+    }
+
+    #[test]
     fn invalid_manifests_and_failed_scripts_are_not_installed() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let mut p = dolphin()?;
-        p.manifest.api = 2;
+        p.manifest.api = 3;
         assert!(p.validate().is_err());
         p.manifest.api = 1;
         p.manifest.id = "../bad".into();

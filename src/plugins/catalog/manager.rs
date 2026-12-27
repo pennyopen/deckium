@@ -250,6 +250,37 @@ mod tests {
         next(s)
     }
     #[test]
+    fn konsole_upgrade_requires_tab_access_approval() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let old = Package::from_dir(&registry::directory().join("konsole"))?;
+        let path = old.installed_path(root);
+        let original = serde_json::to_vec(&old)?;
+        save(&path, &original)?;
+        let mut s = start(Ok(root.into()), Companion::detect);
+        let key = next(&mut s)
+            .keys
+            .iter()
+            .position(|k| k.as_ref().is_some_and(|t| t.value == "Konsole"))
+            .unwrap();
+        press(&mut s, key);
+        let review = press(&mut s, 5);
+        assert!(review.detail.contains("Access changes"));
+        assert_eq!(review.keys[1].as_ref().unwrap().value, "Tabs/splits");
+        press(&mut s, 4);
+        assert_eq!(fs::read(&path)?, original);
+        press(&mut s, key);
+        press(&mut s, 5);
+        assert_eq!(
+            press(&mut s, 7).keys[key].as_ref().unwrap().label,
+            "Installed"
+        );
+        let installed: Package = serde_json::from_slice(&fs::read(path)?)?;
+        assert!(installed.manifest.permission == Permission::Konsole);
+        Ok(())
+    }
+
+    #[test]
     fn update_requires_review_and_keeps_old_copy_until_approved() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let root = dir.path();
@@ -390,7 +421,7 @@ mod tests {
     #[test]
     fn browse_local_packages_and_recover_from_invalid_script() -> Result<()> {
         let dir = tempfile::tempdir()?;
-        for i in 0..5 {
+        for i in 0..4 {
             let mut pkg = dolphin()?;
             pkg.manifest.id = format!("test-{i}");
             pkg.manifest.name = format!("Test {i}");
@@ -403,10 +434,10 @@ mod tests {
         }
         let mut s = start(Ok(dir.path().into()), Companion::detect);
         assert_eq!(next(&mut s).heading, "Plugins · 1 / 2");
-        assert_eq!(press(&mut s, 7).keys[0].as_ref().unwrap().value, "Test 4");
+        assert_eq!(press(&mut s, 7).keys[0].as_ref().unwrap().value, "Test 3");
         assert_eq!(press(&mut s, 0).keys[0].as_ref().unwrap().label, "Local");
         assert!(press(&mut s, 4).detail.starts_with("Failed"));
-        assert!(!dir.path().join("installed/test-4.json").exists());
+        assert!(!dir.path().join("installed/test-3.json").exists());
         assert_eq!(press(&mut s, 6).heading, "Plugins · 1 / 2");
         Ok(())
     }

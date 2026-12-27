@@ -86,9 +86,17 @@ pub(super) struct Release {
 }
 
 impl Release {
+    fn directory(&self) -> String {
+        if self.manifest.api == 2 {
+            format!("v2/{}", self.manifest.id)
+        } else {
+            self.manifest.id.clone()
+        }
+    }
+
     pub fn load(&self, registry: &Registry) -> Result<Package> {
         let bytes = registry
-            .fetch(&format!("{}/main.rhai", self.manifest.id), 65536)
+            .fetch(&format!("{}/main.rhai", self.directory()), 65536)
             .context("Package unavailable")?;
         let source = String::from_utf8(bytes)?;
         ensure!(
@@ -152,30 +160,37 @@ fn verify(bytes: &[u8]) -> Result<Vec<Release>> {
 }
 
 pub(super) fn sync(root: &Path, registry: &Registry) -> Result<Vec<Release>> {
-    let mut bytes = registry.fetch("registry.sig", SIGNATURE as u64)?;
+    let prefix = match registry {
+        Registry::Local(path) if !path.join("v2").exists() => "",
+        _ => "v2/",
+    };
+    let mut bytes = registry.fetch(&format!("{prefix}registry.sig"), SIGNATURE as u64)?;
     ensure!(
         bytes.len() == SIGNATURE,
         "Invalid registry signature length"
     );
-    bytes.extend(registry.fetch("registry.json", MAX_INDEX)?);
+    bytes.extend(registry.fetch(&format!("{prefix}registry.json"), MAX_INDEX)?);
     let releases = verify(&bytes)?;
     // Store both halves together so an interrupted refresh cannot mix versions.
-    let cache = root.join("registry/index");
+    let cache = root.join("registry/index-v2");
     save(&cache, &bytes)?;
     Ok(releases)
 }
 
 fn cached(root: &Path) -> Result<Vec<Release>> {
-    verify(&read(
-        &root.join("registry/index"),
-        MAX_INDEX + SIGNATURE as u64,
-    )?)
+    let file = root.join("registry/index-v2");
+    let path = if file.exists() {
+        file
+    } else {
+        root.join("registry/index")
+    };
+    verify(&read(&path, MAX_INDEX + SIGNATURE as u64)?)
 }
 
 pub(super) fn discover(root: &Path, registry: &Registry) -> Vec<Release> {
     if matches!(registry, Registry::GitHub)
         && let Ok(modified) = root
-            .join("registry/index")
+            .join("registry/index-v2")
             .metadata()
             .and_then(|m| m.modified())
         && modified.elapsed().is_ok_and(|age| age < REFRESH)
@@ -224,7 +239,7 @@ mod tests {
         );
         fs::remove_file(index)?;
         assert_eq!(discover(root.path(), &local).len(), releases.len());
-        fs::write(root.path().join("registry/index"), [0; 100])?;
+        fs::write(root.path().join("registry/index-v2"), [0; 100])?;
         assert!(discover(root.path(), &local).is_empty());
         Ok(())
     }
@@ -233,11 +248,11 @@ mod tests {
     fn verifies_selected_script_before_installation() -> Result<()> {
         let root = tempfile::tempdir()?;
         for release in sync(root.path(), &source())? {
-            let expected = Package::from_dir(&directory().join(&release.manifest.id))?;
+            let expected = Package::from_dir(&directory().join(release.directory()))?;
             let pkg = release.load(&source())?;
             assert!(pkg.manifest == expected.manifest);
             assert_eq!(pkg.source, expected.source);
-            let dest = root.path().join(&release.manifest.id).join("main.rhai");
+            let dest = root.path().join(release.directory()).join("main.rhai");
             save(&dest, b"tampered")?;
             assert!(release.load(&Registry::Local(root.path().into())).is_err());
         }
@@ -245,11 +260,11 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "downloads the public registry and both plugin scripts"]
+    #[ignore = "downloads the public registry and plugin scripts"]
     fn live_github_registry() -> Result<()> {
         let root = tempfile::tempdir()?;
         let releases = sync(root.path(), &Registry::GitHub)?;
-        for id in ["cities", "dolphin"] {
+        for id in ["cities", "dolphin", "konsole"] {
             let release = releases
                 .iter()
                 .find(|r| r.manifest.id == id)
@@ -261,7 +276,7 @@ mod tests {
                 &serde_json::to_vec(&package)?,
             )?;
         }
-        assert_eq!(entries(root.path(), &[]).len(), 2);
+        assert_eq!(entries(root.path(), &[]).len(), 3);
         Ok(())
     }
 

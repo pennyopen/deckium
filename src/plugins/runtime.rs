@@ -20,6 +20,7 @@ struct Frame {
     page: i64,
     folder: Option<String>,
     command: Option<String>,
+    konsole: Option<super::konsole::Action>,
 }
 
 pub(super) struct Runtime {
@@ -158,6 +159,20 @@ impl Runtime {
                 );
             }
             d.keys[i] = key;
+        }
+        if let Some(action) = frame.konsole {
+            ensure!(
+                self.active
+                    && key.is_some()
+                    && self.permission == Permission::Konsole
+                    && frame.folder.is_none()
+                    && frame.command.is_none(),
+                "Konsole access denied"
+            );
+            if let Err(e) = action.run() {
+                eprintln!("Konsole: {e:#}");
+                d.detail = "Check active Konsole window".into();
+            }
         }
         if let Some(folder) = frame.folder {
             ensure!(
