@@ -8,7 +8,7 @@ const GREEN: [u8; 3] = [98, 228, 167];
 const RED: [u8; 3] = [250, 123, 128];
 const GOLD: [u8; 3] = [235, 191, 92];
 
-fn tile(label: &str, value: &str, accent: [u8; 3]) -> Option<Tile> {
+pub(super) fn tile(label: &str, value: &str, accent: [u8; 3]) -> Option<Tile> {
     Some(Tile {
         label: label.into(),
         value: value.into(),
@@ -17,6 +17,7 @@ fn tile(label: &str, value: &str, accent: [u8; 3]) -> Option<Tile> {
         gauge: None,
         caption: None,
         provider: None,
+        symbol: None,
     })
 }
 
@@ -155,7 +156,9 @@ fn inspect(
         4 if installed => {
             let mut confirm = Dashboard::message(
                 &format!("Remove {}?", m.name),
-                if m.companion.is_some() {
+                if m.id == "vscode" {
+                    "Removes managed extension too"
+                } else if m.companion.is_some() {
                     "Removes managed mod files too"
                 } else {
                     "Plugin data will be kept"

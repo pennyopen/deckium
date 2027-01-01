@@ -127,6 +127,49 @@ The KWin watcher runs while this page is open. It reports the active window’s
 class, resource name and desktop file ID over the session bus. No window titles
 are collected. Run `cargo test live_focus -- --ignored` to check Plasma support.
 
+### VS Code and Code - OSS
+
+Open **Home → Plugins → VS Code → Install**, then approve the bundled
+extension. The equivalent CLI command is `deckium --plugins install vscode`.
+Installation uses Python 3 and the `code` CLI on PATH. It works offline and
+targets the default profile of the editor that CLI launches. Use VS Code
+1.90 or later with a trusted workspace. If necessary, run **Developer: Reload
+Window** after installing. Select **Apps** on the Neo and focus the editor.
+
+| Previous tab | Next tab | Quick Open | Terminal |
+| --- | --- | --- | --- |
+| Git | Problems | Run / Debug | More |
+
+The InfoBar shows the workspace, branch, active file and language. A dot
+marks unsaved changes. Git counts distinct changed files. Problems shows
+errors in red on the left and warnings in amber on the right. The terminal
+highlight tracks Deckium toggles and tasks. Changes made directly in the
+editor can leave it out of sync.
+
+- **Git** opens Source Control, stages a file or all changes, commits staged
+  changes, pulls, pushes or opens the branch picker. Review Git changes in
+  the editor confirmation dialog. Arrows show incoming and outgoing commits
+  reported by the built-in Git extension since its last fetch.
+- **Run / Debug** offers Cargo build, run, test and Clippy for a workspace
+  folder with `Cargo.toml`, or npm build, dev, test and lint scripts for
+  `package.json`. Confirm the task in the editor. In a mixed folder, Rust
+  files and Cargo.toml select Cargo. Other files select npm. The Debug key
+  uses the editor’s debug configuration. During debugging the Neo switches
+  to Continue, Step Over, Step Into, Step Out, Breakpoint, Restart and Stop.
+  Back returns home, where Stop replaces Run / Debug. **More → Debug**
+  reopens the controls.
+- **More** includes Explorer, Search, Split, Format, Extensions, recent
+  projects and Microsoft Live Preview (`ms-vscode.live-server`). The preview
+  indicator checks the extension’s configured loopback port. A different
+  port or non-loopback address can prevent detection.
+
+Only a focused, trusted window answers the Apps heartbeat. The last snapshot
+of editor metadata stays in `data/vscode/editor.json` under Deckium’s data
+directory. No document text is included. Each command is tied to a window
+session and expires after one second. Uninstall from Plugins or run
+`deckium --plugins remove vscode`. Deckium keeps existing or modified
+extensions and removes the unchanged copy it installed.
+
 ### T3 Code
 
 Select **Home → Plugins → T3 Code → Install** (or focus T3 Code on Apps)

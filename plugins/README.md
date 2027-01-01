@@ -112,7 +112,11 @@ loss. The host owns the touch points, device writes and rendering.
 Return a Rhai map with strings `heading` and `detail` (up to 128 bytes each),
 and a `keys` array with at most eight entries. Each key is either `()` for blank
 or a map with `label`, `value` (up to 48 bytes each), `accent` (three RGB bytes)
-and optional `selected` (boolean) and `gauge` (0–100). The map can also contain
+and optional `selected` (boolean) and `gauge` (0–100). Optional `symbol` values
+`search`, `terminal`, `branch`, `split`, `files`, `folder`, `extensions` and
+`build` draw a line icon in place of the value. The `problems` symbol
+displays a value such as `3 / 4` as separate error and warning counts.
+The map can also contain
 `page`, `folder` or `command` as described above.
 
 ## Companion protocol
@@ -146,6 +150,17 @@ Each snapshot needs a `session` string of 32 hexadecimal characters.
 Commands become `session:command`. A stale snapshot, invalid session or
 session change suppresses pending input. The companion must also verify the
 session and focus before acting. Package checks never start a heartbeat.
+
+## Bundled editor companion
+
+The host reserves the `vscode` ID for [VS Code](vscode). The panel and
+extension are compiled into Deckium. A second install prompt authorizes
+the host to package the extension in a temporary directory and install it
+through the local `code` CLI. Catalog packages cannot supply installer code.
+The focused window publishes `editor.json` using the session protocol above.
+The extension accepts a fixed list of editor actions and task names.
+Run `node --test plugins/vscode/extension.test.js` and
+`cargo test --locked editor_panels` to test both sides.
 
 ## Registry companions
 

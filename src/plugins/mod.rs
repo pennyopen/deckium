@@ -5,6 +5,7 @@ mod companion;
 mod kde;
 mod konsole;
 mod runtime;
+mod symbol;
 mod t3code;
 
 use crate::config::KEYS;
@@ -50,6 +51,7 @@ struct Tile {
     #[serde(default)]
     selected: bool,
     gauge: Option<u8>,
+    symbol: Option<symbol::Symbol>,
     // Host-only text below the value, inside the progress bar if present.
     #[serde(skip)]
     caption: Option<String>,
@@ -262,7 +264,10 @@ fn tile(font: &FontRef, key: Option<&Tile>) -> Result<Vec<u8>> {
         if key.selected {
             draw_filled_rect_mut(&mut image, Rect::at(0, 0).of_size(w, 4), accent);
         }
-        let lines = if let Some(provider) = key.provider {
+        let lines = if let Some(symbol) = key.symbol {
+            symbol.draw(&mut image, font, key);
+            [(key.label.as_str(), 9, 19., accent), ("", 0, 0., accent)]
+        } else if let Some(provider) = key.provider {
             let icon = provider.icon();
             draw_icon(&mut image, icon, (w - icon.width()) / 2);
             [

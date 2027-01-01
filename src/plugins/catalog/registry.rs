@@ -108,6 +108,7 @@ impl Release {
             manifest: self.manifest.clone(),
             source,
             receipt: None,
+            managed_extension: None,
         };
         pkg.validate()?;
         Ok(pkg)

@@ -1,0 +1,13 @@
+{
+  "name": "deckium",
+  "publisher": "deckium",
+  "displayName": "Deckium",
+  "description": "Connect the focused editor to a local Deckium Stream Deck Neo.",
+  "version": "1.0.0",
+  "license": "MPL-2.0",
+  "engines": { "vscode": "^1.90.0" },
+  "extensionKind": ["ui"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js"
+}

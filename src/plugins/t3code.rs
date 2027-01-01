@@ -622,6 +622,7 @@ impl Controls {
                 gauge: None,
                 caption: None,
                 provider: None,
+                symbol: None,
             })
         };
         for (i, p) in self.projects.iter().skip(offset).take(6).enumerate() {
@@ -689,6 +690,7 @@ mod tests {
             gauge: None,
             caption: None,
             provider: None,
+            symbol: None,
         }));
         let nav = panel.keys[6..].to_vec();
         panel.icon = Some(super::super::Provider::Codex);
@@ -845,6 +847,7 @@ mod tests {
             gauge: None,
             caption: None,
             provider: None,
+            symbol: None,
         });
         let font = ab_glyph::FontRef::try_from_slice(include_bytes!("../../assets/font.ttf"))?;
         assert_eq!(Action::More.chord(), Some((true, K::KEY_DOT)));
@@ -920,6 +923,7 @@ mod tests {
             gauge: None,
             caption: None,
             provider: None,
+            symbol: None,
         });
         let home = panel.clone();
         controls.labels(None, None, &mut panel, Path::new("."));
@@ -1004,6 +1008,7 @@ mod tests {
             gauge: None,
             caption: None,
             provider: None,
+            symbol: None,
         }));
         let mut loading = panel.clone();
         picker.render(&mut loading);
@@ -1045,6 +1050,7 @@ mod tests {
             gauge: None,
             caption: None,
             provider: None,
+            symbol: None,
         }));
         assert_eq!(Action::Provider.chord(), Some((true, K::KEY_DOWN)));
         for (i, (title, value)) in [

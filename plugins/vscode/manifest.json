@@ -1,0 +1,10 @@
+{
+  "id": "vscode",
+  "api": 3,
+  "name": "VS Code",
+  "version": "1.0.0",
+  "apps": ["code-oss", "code", "visual studio code", "com.visualstudio.code"],
+  "permission": "telemetry",
+  "session_file": "editor.json",
+  "description": "Editor, Git, debug and project tasks via the bundled Deckium extension for VS Code or Code - OSS."
+}

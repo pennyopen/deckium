@@ -263,6 +263,7 @@ impl Plan {
                 gauge: None,
                 caption: None,
                 provider: None,
+                symbol: None,
                 selected: false,
             });
         }

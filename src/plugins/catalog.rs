@@ -50,6 +50,8 @@ pub(super) struct Package {
     pub source: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     receipt: Option<Receipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    managed_extension: Option<PathBuf>,
 }
 
 pub(super) fn root() -> Result<PathBuf> {
@@ -80,6 +82,7 @@ pub(super) fn text(path: &Path) -> Result<String> {
 }
 
 pub(super) mod registry;
+mod vscode;
 use registry::Release;
 
 #[cfg(test)]
@@ -162,6 +165,7 @@ impl Package {
     fn from_dir(path: &Path) -> Result<Self> {
         let package = Self {
             receipt: None,
+            managed_extension: None,
             manifest: serde_json::from_str(&text(&path.join("manifest.json"))?)?,
             source: text(&path.join("main.rhai"))?,
         };
@@ -190,6 +194,7 @@ impl Manifest {
             Permission::Folders => "Folders",
             Permission::T3code => "T3 keys",
             Permission::Konsole => "Tabs/splits",
+            Permission::Telemetry if m.id == "vscode" => "Editor I/O",
             Permission::Telemetry => "Game I/O",
         };
         let mut d = if details {
@@ -205,12 +210,19 @@ impl Manifest {
                 gauge: None,
                 caption: None,
                 provider: None,
+                symbol: None,
                 selected: false,
             })
         };
         set(
             0,
-            if local { "Local" } else { "Registry" },
+            if m.id == "vscode" {
+                "Bundled"
+            } else if local {
+                "Local"
+            } else {
+                "Registry"
+            },
             &m.name,
             [115, 202, 255],
         );
@@ -289,6 +301,7 @@ impl Entry {
                     manifest: self.manifest.clone(),
                     source: source.clone(),
                     receipt: None,
+                    managed_extension: None,
                 };
                 pkg.validate()?;
                 Ok(pkg)
@@ -305,9 +318,12 @@ fn entries(root: &Path, releases: &[Release]) -> Vec<Entry> {
         let path = root.join(if installed { "installed" } else { "catalog" });
         if !installed {
             for release in releases {
-                if seen.insert(release.manifest.id.clone()) {
+                if release.manifest.id != "vscode" && seen.insert(release.manifest.id.clone()) {
                     packages.push(Entry::from_release(release.clone()));
                 }
+            }
+            if seen.insert("vscode".into()) {
+                packages.push(Entry::local(vscode::package()));
             }
         }
         let mut paths: Vec<_> = fs::read_dir(path)
@@ -330,7 +346,11 @@ fn entries(root: &Path, releases: &[Release]) -> Vec<Entry> {
                 );
                 let update = releases
                     .iter()
-                    .find(|r| r.manifest.id == pkg.manifest.id && r.newer_than(&pkg.manifest))
+                    .find(|r| {
+                        pkg.manifest.id != "vscode"
+                            && r.manifest.id == pkg.manifest.id
+                            && r.newer_than(&pkg.manifest)
+                    })
                     .cloned();
                 Ok(Entry {
                     manifest: pkg.manifest,
@@ -415,6 +435,7 @@ fn manage_at(root: &Path, args: &[String]) -> Result<()> {
                 println!("{id}   {}   {state}", p.manifest.version);
             }
         }
+        [op, id] if op == "install" && id == "vscode" => vscode::install(root)?,
         [op] if op == "sync" => {
             let releases = registry::sync(root, &registry::source())?;
             println!("Verified and cached {} plugins", releases.len());
@@ -428,6 +449,9 @@ fn manage_at(root: &Path, args: &[String]) -> Result<()> {
             if op == "remove" {
                 let pkg: Package = serde_json::from_str(&text(&path)?)?;
                 ensure!(pkg.manifest.id == *id, "Unexpected package ID");
+                if id == "vscode" {
+                    vscode::remove(&pkg)?;
+                }
                 if let (Some(kind), Some(receipt)) = (pkg.manifest.companion, pkg.receipt.as_ref())
                 {
                     ensure!(kind.plugin() == id, "Unexpected companion");
@@ -436,7 +460,9 @@ fn manage_at(root: &Path, args: &[String]) -> Result<()> {
             }
             fs::remove_file(&path).with_context(|| format!("Removing {}", path.display()))?;
         }
-        _ => anyhow::bail!("Usage: --plugins [sync | check DIR | remove ID | reset ID]"),
+        _ => anyhow::bail!(
+            "Usage: --plugins [sync | check DIR | install vscode | remove ID | reset ID]"
+        ),
     }
     Ok(())
 }
@@ -477,7 +503,16 @@ impl Dialog<'_> {
     ) -> Result<Install> {
         let path = pkg.installed_path(root);
         ensure!(!path.exists(), "Already installed");
-        if let Some(kind) = pkg.manifest.companion {
+        if pkg.manifest.id == "vscode" {
+            let mut prompt =
+                Dashboard::message("VS Code extension", "Install bundled Deckium via code?");
+            prompt.keys[4] = manager::tile("Cancel", "←", [115, 202, 255]);
+            prompt.keys[7] = manager::tile("Install", "✓", [98, 228, 167]);
+            if self.choose(prompt, &[4, 7])? == 4 {
+                return Ok(Install::Cancelled);
+            }
+            vscode::install(root)?;
+        } else if let Some(kind) = pkg.manifest.companion {
             ensure!(!local, "Only registry plugins may install companions");
             let plan = detect(kind, root)?;
             if self.choose(plan.prompt(), &[4, 7])? == 4 {
@@ -699,7 +734,8 @@ mod tests {
             &serde_json::to_vec(&package)?,
         )?;
         let mut offline = entries(root, &[]);
-        assert_eq!(offline.len(), 1);
+        assert_eq!(offline.len(), 2);
+        assert_eq!(offline[1].manifest.id, "vscode");
         let mut s = Session::start(root.into(), offline.remove(0));
         assert_eq!(next(&mut s).detail, "Quick folders");
         Ok(())
