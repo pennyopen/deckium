@@ -23,6 +23,7 @@ docs=(README.md assets/panels.json LICENSE assets/font-LICENSE assets/icons/copi
       "$tmp/THIRD-PARTY-NOTICES.txt")
 install -m644 "${docs[@]}" packaging/70-deckium.rules "$tmp/$name/"
 install -m644 plugins/LICENSE "$tmp/$name/plugins-LICENSE"
+[[ "$(DECKIUM_DIRECT=1 "$tmp/$name/deckium" --version)" == "Deckium $version" ]]
 "$tmp/$name/deckium" --check
 "$tmp/$name/deckium" --check "$tmp/$name/panels.json"
 tar -C "$tmp" -czf "$out/$name.tar.gz" "$name"

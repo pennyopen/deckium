@@ -54,7 +54,7 @@ pub(super) struct Package {
     managed_extension: Option<PathBuf>,
 }
 
-pub(super) fn root() -> Result<PathBuf> {
+pub(crate) fn root() -> Result<PathBuf> {
     let base = env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
@@ -246,7 +246,7 @@ impl Manifest {
     }
 }
 
-pub(super) fn save(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(crate) fn save(path: &Path, bytes: &[u8]) -> Result<()> {
     let dir = path.parent().context("Missing directory")?;
     fs::create_dir_all(dir)?;
     let tmp = path.with_extension(format!("{}.tmp", std::process::id()));

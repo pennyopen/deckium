@@ -62,6 +62,47 @@ put `SHA256SUMS` beside the package and run `sha256sum --ignore-missing -c SHA25
 The release builds embed the default layout. Replace `cargo run --` with
 `deckium` (or `./deckium`) in the examples below.
 
+### Upgrading from v0.1.0
+
+Stop the old controller and download [v0.2.0](https://github.com/pennyopen/deckium/releases/tag/v0.2.0).
+Install the newer Debian package over the old one with
+`sudo apt install ./deckium_0.2.0_amd64.deb` (use arm64 on ARM), or extract
+the new archive and replace the old executable. Keep any custom panels file.
+Run `deckium --version` to verify the upgrade. Existing plugin data stays in
+the same user directory. For an archive use `./deckium` in the commands below.
+
+### Start at desktop login
+
+On a systemd desktop, put the executable in a permanent location and run
+`deckium --autostart enable` as your desktop user. This starts Deckium now and
+at each graphical login without a terminal, with retries if the Neo is
+disconnected. Append a layout path if you use custom panels. Stop any
+foreground instance first. The command preserves custom deckium.service
+units. For an existing custom unit, update its ExecStart path if needed,
+then run `systemctl --user daemon-reload` and `systemctl --user restart deckium`.
+
+Use `journalctl --user -u deckium` for logs. Run `deckium --autostart disable`
+to stop and remove a Deckium-managed service.
+
+### Updates on the Neo
+
+Starting in v0.2.0 Deckium checks GitHub Releases daily while running.
+An orange badge on **System** indicates a newer stable build. Open
+**Home → System → Updates** to compare versions, check now or read notes.
+Choose **Install → Confirm** to install for your user and restart. Either
+touch point leaves the screen. A confirmed download continues in the background.
+Custom layouts can add a button with `{"type":"open_updates"}`.
+
+The updater uses curl and tar, checks the native Linux archive against the
+SHA-256 digest published by GitHub, validates the layout and tests the first
+frame on the Neo. If the startup probe fails, Deckium resumes the previous
+version. A later crash after a successful probe does not trigger rollback.
+The original executable remains the launcher. Newer per-user binaries live
+in `${XDG_DATA_HOME:-$HOME/.local/share}/deckium/updates`. The Debian
+package version and system files stay unchanged. For manual recovery, stop
+Deckium, rename the `current` file in that directory and start Deckium
+again to use the original executable.
+
 ### Building and publishing
 
 Use stable Rust, a C compiler, pkg-config, and the D-Bus and udev development

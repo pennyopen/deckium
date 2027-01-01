@@ -21,6 +21,8 @@ pub enum Action {
     Blank {},
     ToggleLyrics {},
     OpenPlugins {},
+    OpenUpdates {},
+    OpenSystem {},
     NextPanel {},
     PreviousPanel {},
 }

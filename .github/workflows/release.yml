@@ -88,7 +88,15 @@ jobs:
           files=("deckium-$VERSION-linux-x86_64.tar.gz" "deckium-$VERSION-linux-aarch64.tar.gz"
                  "deckium_${VERSION}_amd64.deb" "deckium_${VERSION}_arm64.deb")
           sha256sum "${files[@]}" > SHA256SUMS
-          cat > notes.md <<NOTES
+          if [[ "$VERSION" == "0.2.0" ]]; then
+            cat > notes.md <<'CHANGES'
+          Deckium now supports VS Code and Code - OSS, daily update checks, on-device upgrades and desktop autostart. T3 Code also recovers from stale accessibility data.
+
+          **Upgrading from v0.1.0** — Stop Deckium and install the new package or replace the archive executable once. Keep your custom layout. Run `deckium --autostart enable` to start at login. For future releases use **Home → System → Updates**.
+
+          CHANGES
+          fi
+          cat >> notes.md <<NOTES
           Linux builds for the Elgato Stream Deck Neo. For most Intel and AMD PCs choose **amd64** or **x86_64**. For 64-bit ARM choose **arm64** or **aarch64**.
 
           On Ubuntu 22.04 or newer, install the matching .deb with **sudo apt install ./deckium_${VERSION}_amd64.deb** (substitute arm64 on ARM). Otherwise extract the matching .tar.gz. Reconnect the Neo and run **deckium** or **./deckium** as your normal user.

@@ -10,6 +10,15 @@ helper = runpy.run_path(str(Path(__file__).resolve().parents[1] / "assets/t3-pro
 ChatStatus = helper["ChatStatus"]
 
 
+class AccessibilityTree(unittest.TestCase):
+    def test_missing_child_refreshes_cache_once(self):
+        frame = Mock()
+        frame.get_child_count.return_value = 3
+        frame.get_child_at_index.side_effect = ["first", None, "composer", None, None]
+        self.assertEqual(list(helper["children"](frame)), ["first", "composer"])
+        self.assertEqual(frame.clear_cache.call_count, 2)
+
+
 class ComposerSelection(unittest.TestCase):
     def setUp(self):
         self.trigger = Mock()

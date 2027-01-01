@@ -17,7 +17,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn run(panels: &[Panel], renderer: &Renderer, pair: bool) -> Result<()> {
+pub fn run(
+    panels: &[Panel],
+    renderer: &Renderer,
+    pair: bool,
+    probe: bool,
+    updater: &crate::update::Updates,
+) -> Result<()> {
     let hid = new_hidapi()?;
     let (kind, serial) = list_devices(&hid)
         .into_iter()
@@ -75,9 +81,13 @@ pub fn run(panels: &[Panel], renderer: &Renderer, pair: bool) -> Result<()> {
         let now = Instant::now();
         let mut restore_panel = false;
         let mut track_changed = false;
+        state.available = updater.available.load(std::sync::atomic::Ordering::Relaxed);
+        if updater.state.lock().unwrap().ready.is_some() {
+            return Ok(());
+        }
         let follow_focus = panels[state.page].follow_focus;
-        if ((!follow_focus && !state.managing_plugins)
-            || previous.is_some_and(|s| s.managing_plugins != state.managing_plugins))
+        if ((!follow_focus && state.overlay.is_none())
+            || previous.is_some_and(|s| s.overlay != state.overlay))
             && apps.take().is_some()
         {
             // The plugin owned all eight keys and the LCD. Restore every surface.
@@ -182,11 +192,17 @@ pub fn run(panels: &[Panel], renderer: &Renderer, pair: bool) -> Result<()> {
             view.portrait = Some(image);
         }
         shortcuts.tick(&mut state, now);
-        if follow_focus || state.managing_plugins {
+        if follow_focus || state.overlay.is_some() {
             artwork_key = ArtworkKey::default();
             let host = apps.get_or_insert_with(|| {
-                if state.managing_plugins {
-                    crate::plugins::Host::manager()
+                if state.overlay.is_some() {
+                    crate::plugins::Host::manager(
+                        if matches!(state.overlay, Some(crate::engine::Overlay::Updates)) {
+                            Some(updater.clone())
+                        } else {
+                            None
+                        },
+                    )
                 } else {
                     crate::plugins::Host::start()
                 }
@@ -295,6 +311,9 @@ pub fn run(panels: &[Panel], renderer: &Renderer, pair: bool) -> Result<()> {
         if changed {
             device.flush()?;
         }
+        if probe {
+            return Ok(());
+        }
         previous = Some(state);
         // Include JPEG encoding and HID writes in the frame budget.
         let wait = Duration::from_millis(100)
@@ -303,7 +322,7 @@ pub fn run(panels: &[Panel], renderer: &Renderer, pair: bool) -> Result<()> {
         for event in reader.read(Some(wait))? {
             let before = state;
             // Do not pass keys from the closing batch through to the underlying layout.
-            if previous.is_some_and(|s| s.managing_plugins && !state.managing_plugins)
+            if previous.is_some_and(|s| s.overlay.is_some() && state.overlay.is_none())
                 && let elgato_streamdeck::DeviceStateUpdate::ButtonDown(key) = event
             {
                 if let Some(held) = state.held.get_mut(key as usize) {
@@ -312,15 +331,14 @@ pub fn run(panels: &[Panel], renderer: &Renderer, pair: bool) -> Result<()> {
                 continue;
             }
             let action = state.update(event, panels);
-            if before.managing_plugins != state.managing_plugins {
+            if before.overlay != state.overlay {
                 continue;
             }
-            if panels[before.page].follow_focus || before.managing_plugins {
+            if panels[before.page].follow_focus || before.overlay.is_some() {
                 if let elgato_streamdeck::DeviceStateUpdate::ButtonDown(key) = event
                     && before.held.get(key as usize) == Some(&false)
-                    && previous.is_some_and(|s| {
-                        s.page == before.page && s.managing_plugins == before.managing_plugins
-                    })
+                    && previous
+                        .is_some_and(|s| s.page == before.page && s.overlay == before.overlay)
                     && let Some(host) = &mut apps
                 {
                     host.press(key as usize);
@@ -576,6 +594,7 @@ fn updates(
         let image = renderer.state_key(state, key);
         if let Some(old) = previous
             && ((old.page == state.page
+                && old.available == state.available
                 && old.status == state.status
                 && old.video == state.video
                 && old.lyrics == state.lyrics
@@ -990,7 +1009,29 @@ mod tests {
         let cleared: Vec<_> = updates(&renderer, Some(home), empty)
             .map(|(key, _)| key)
             .collect();
-        assert_eq!(cleared, [0, 1, 2, 3, 6, 7]);
+        assert_eq!(cleared, [0, 1, 2, 3, 5, 6, 7]);
+        let mut marked = State {
+            available: true,
+            ..home
+        };
+        assert_eq!(
+            updates(&renderer, Some(home), marked)
+                .map(|p| p.0)
+                .collect::<Vec<_>>(),
+            [5]
+        );
+        marked.update(elgato_streamdeck::DeviceStateUpdate::ButtonDown(5), &panels);
+        assert_eq!(panels[marked.page].name, "System");
+        marked.update(elgato_streamdeck::DeviceStateUpdate::ButtonDown(4), &panels);
+        assert!(matches!(
+            marked.overlay,
+            Some(crate::engine::Overlay::Updates)
+        ));
+        marked.update(
+            elgato_streamdeck::DeviceStateUpdate::TouchPointDown(0),
+            &panels,
+        );
+        assert!(marked.overlay.is_none());
         assert_eq!(renderer.key(1, 0, false), renderer.key(1, 7, true));
         let lcd = infobar::render(&renderer.font, "Home", 0, 3, "12:00").unwrap();
         assert_eq!(image::load_from_memory(&lcd).unwrap().width(), 248);

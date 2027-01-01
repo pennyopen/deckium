@@ -32,6 +32,11 @@ ROLES = [Atspi.Role.TOGGLE_BUTTON, Atspi.Role.PUSH_BUTTON]
 def children(node):
     for index in range(node.get_child_count()):
         child = node.get_child_at_index(index)
+        if child is None:
+            # Electron can expose a cached child count before the child exists.
+            # Refresh this node so later polls don't keep seeing an empty frame.
+            node.clear_cache()
+            child = node.get_child_at_index(index)
         if child:
             yield child
 

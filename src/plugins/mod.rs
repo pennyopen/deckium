@@ -7,6 +7,7 @@ mod konsole;
 mod runtime;
 mod symbol;
 mod t3code;
+mod updates;
 
 use crate::config::KEYS;
 use ab_glyph::FontRef;
@@ -159,13 +160,19 @@ impl Host {
         }
     }
 
-    pub fn manager() -> Self {
+    pub fn manager(updater: Option<crate::update::Updates>) -> Self {
         Self {
             plugins: vec![],
             catalog: None,
             focus: None,
             _stop: None,
-            active: Some((0, catalog::manager())),
+            active: Some((
+                0,
+                match updater {
+                    Some(u) => updates::panel(u),
+                    None => catalog::manager(),
+                },
+            )),
             fallback: String::new(),
             last: None,
         }

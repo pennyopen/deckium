@@ -6,6 +6,7 @@
       {"position": 1, "label": "Editor", "icon": "</>", "background": "#184E74", "action": {"type": "launch_application", "command": "code", "args": []}},
       {"position": 2, "label": "Browser", "icon": "◎", "background": "#883F23", "action": {"type": "launch_application", "command": "helium-browser", "args": []}},
       {"position": 3, "label": "Files", "icon": "▤", "background": "#166056", "action": {"type": "launch_application", "command": "dolphin", "args": []}},
+      {"position": 5, "label": "System", "icon": "⚙", "background": "#314766", "action": {"type": "open_system"}},
       {"position": 6, "label": "Plugins", "icon": "⚙", "background": "#215770", "action": {"type": "open_plugins"}},
       {"position": 7, "label": "Panels", "icon": "▦", "background": "#633694", "action": {"type": "next_panel"}}
     ]
@@ -29,6 +30,7 @@
       {"position": 0, "label": "Settings", "icon": "⚙", "background": "#314766", "action": {"type": "launch_application", "command": "systemsettings", "args": []}},
       {"position": 1, "label": "Monitor", "icon": "∿", "background": "#166056", "action": {"type": "launch_application", "command": "plasma-systemmonitor", "args": []}},
       {"position": 2, "label": "Calculator", "icon": "±", "background": "#52316B", "action": {"type": "launch_application", "command": "kcalc", "args": []}},
+      {"position": 4, "label": "Updates", "icon": "↓", "background": "#215770", "action": {"type": "open_updates"}},
       {"position": 3, "label": "Screenshot", "icon": "⊡", "background": "#883F23", "action": {"type": "launch_application", "command": "spectacle", "args": []}},
       {"position": 7, "label": "Panels", "icon": "▦", "background": "#633694", "action": {"type": "next_panel"}}
     ]

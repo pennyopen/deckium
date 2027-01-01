@@ -5,12 +5,19 @@ use crate::{
 };
 use elgato_streamdeck::DeviceStateUpdate as Event;
 
+#[derive(PartialEq, Clone, Copy)]
+pub enum Overlay {
+    Plugins,
+    Updates,
+}
+
 #[derive(Default, Clone, Copy)]
 pub struct State {
     pub status: crate::media::Status,
     pub lyrics: bool,
     pub video: Option<crate::jellyfin::Controls>,
-    pub managing_plugins: bool,
+    pub overlay: Option<Overlay>,
+    pub available: bool,
     pub page: usize,
     pub held: [bool; KEYS],
     pub loading: [Option<usize>; KEYS],
@@ -30,7 +37,7 @@ impl State {
                 if std::mem::replace(self.held.get_mut(key)?, true) {
                     return None;
                 }
-                if self.managing_plugins {
+                if self.overlay.is_some() {
                     return None;
                 }
                 let button = panels[self.page]
@@ -50,7 +57,17 @@ impl State {
                         return None;
                     }
                     Action::OpenPlugins {} => {
-                        self.managing_plugins = true;
+                        self.overlay = Some(Overlay::Plugins);
+                        return None;
+                    }
+                    Action::OpenUpdates {} => {
+                        self.overlay = Some(Overlay::Updates);
+                        return None;
+                    }
+                    Action::OpenSystem {} => {
+                        if let Some(index) = panels.iter().position(|p| p.name == "System") {
+                            self.page = index;
+                        }
                         return None;
                     }
                     Action::NextPanel {} => true,
@@ -60,8 +77,8 @@ impl State {
             }
             _ => return None,
         };
-        if self.managing_plugins {
-            self.managing_plugins = false;
+        if self.overlay.is_some() {
+            self.overlay = None;
             return None;
         }
         let count = panels.len();
@@ -80,11 +97,11 @@ mod tests {
         for side in [0, 1] {
             let mut state = State::default();
             assert!(state.update(Event::ButtonDown(6), &panels).is_none());
-            assert!(state.managing_plugins);
+            assert!(state.overlay.is_some());
             assert!(state.update(Event::ButtonDown(1), &panels).is_none());
             state.update(Event::ButtonDown(7), &panels);
             state.update(Event::TouchPointDown(side), &panels);
-            assert!(!state.managing_plugins);
+            assert!(!state.overlay.is_some());
             assert_eq!(state.page, 0);
             assert!(state.update(Event::ButtonDown(1), &panels).is_none());
             state.update(Event::ButtonUp(1), &panels);

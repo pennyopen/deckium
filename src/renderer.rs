@@ -20,6 +20,7 @@ pub struct Renderer {
     pub font: FontRef<'static>,
     // Encoded in device orientation, ready for write_image.
     pages: Vec<[[Vec<u8>; 2]; KEYS]>,
+    badges: Vec<[Option<KeyImages>; KEYS]>,
     blank: Vec<u8>,
     video: Vec<VideoKeys>,
     portrait_spinner: Vec<Vec<u8>>,
@@ -33,11 +34,13 @@ impl Renderer {
         let font = FontRef::try_from_slice(include_bytes!("../assets/font.ttf"))?;
         let (w, h) = Kind::Neo.key_image_format().size;
         let blank = convert_image(Kind::Neo, DynamicImage::new_rgb8(w as u32, h as u32))?;
+        let mut badges = Vec::new();
         let mut pages = Vec::new();
         let mut video = Vec::new();
         let mut idle = Vec::new();
         let mut paused = Vec::new();
         for panel in panels {
+            let mut badge: [Option<KeyImages>; KEYS] = Default::default();
             let mut keys: [[Vec<u8>; 2]; KEYS] = Default::default();
             let mut resume: [Option<KeyImages>; KEYS] = Default::default();
             let mut shortcuts: [Option<Shortcut>; KEYS] = Default::default();
@@ -97,6 +100,20 @@ impl Renderer {
                         b.position
                     );
                 }
+                if matches!(b.action, Action::OpenSystem {} | Action::OpenUpdates {}) {
+                    let marked = Button {
+                        position: b.position,
+                        label: b.label.clone(),
+                        icon: Some("↑ !".into()),
+                        background: [195, 83, 23],
+                        action: Action::Blank {},
+                        idle: None,
+                    };
+                    badge[b.position] = Some([
+                        button(&font, &marked, false, false)?,
+                        button(&font, &marked, true, false)?,
+                    ]);
+                }
                 keys[b.position] = [
                     button(&font, b, false, false)?,
                     button(&font, b, true, false)?,
@@ -114,6 +131,7 @@ impl Renderer {
                 }
             }
             video.push(video_keys);
+            badges.push(badge);
             pages.push(keys);
             paused.push(resume);
             idle.push(shortcuts);
@@ -130,6 +148,7 @@ impl Renderer {
             .collect();
         Ok(Self {
             font,
+            badges,
             pages,
             video,
             blank,
@@ -141,6 +160,11 @@ impl Renderer {
     }
 
     pub fn state_key(&self, state: crate::engine::State, key: usize) -> &[u8] {
+        if state.available
+            && let Some(images) = &self.badges[state.page][key]
+        {
+            return &images[state.held[key] as usize];
+        }
         if let Some(controls) = state.video
             && let Some((kind, images)) = &self.video[state.page][key]
         {
